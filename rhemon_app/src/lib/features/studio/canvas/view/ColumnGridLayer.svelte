@@ -41,6 +41,7 @@
 		inset: 0;
 		z-index: var(--studio-layer-overlay);
 		overflow: hidden;
+		opacity: var(--studio-column-grid-opacity);
 		pointer-events: none;
 	}
 

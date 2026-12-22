@@ -140,7 +140,8 @@
 	--studio-guide: var(--studio-ref-orange);
 	--studio-guide-text: var(--studio-ref-orange-text-light);
 	--studio-guide-halo: var(--studio-ref-neutral-99);
-	--studio-column-grid: color-mix(in srgb, var(--studio-guide) 8%, transparent);
+	--studio-column-grid: color-mix(in srgb, var(--studio-guide) 10%, transparent);
+	--studio-column-grid-opacity: 0.5;
 	--studio-action: var(--studio-ref-action);
 	--studio-action-hover: var(--studio-ref-action-hover-light);
 	--studio-on-action: var(--studio-ref-on-action);
@@ -215,7 +216,7 @@
 	);
 	--studio-guide-text: var(--studio-ref-orange-text-dark);
 	--studio-guide-halo: var(--studio-ref-neutral-17);
-	--studio-column-grid: color-mix(in srgb, var(--studio-guide) 10%, transparent);
+	--studio-column-grid: color-mix(in srgb, var(--studio-guide) 14%, transparent);
 	--studio-action-hover: var(--studio-ref-action-hover-dark);
 	--studio-info: var(--studio-ref-blue-dark);
 	--studio-warning: var(--studio-ref-warning-dark);

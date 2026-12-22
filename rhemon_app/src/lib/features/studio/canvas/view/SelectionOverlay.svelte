@@ -158,6 +158,7 @@
 		background-color: var(--studio-interaction);
 		color: var(--studio-on-interaction);
 		font-size: var(--studio-font-size-sm);
+		font-variant-numeric: tabular-nums;
 		line-height: 1.4;
 		white-space: nowrap;
 		transform: translateX(-50%);
