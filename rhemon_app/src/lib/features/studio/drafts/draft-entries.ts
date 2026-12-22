@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { ApiFailure } from '#lib/api/client.ts';
+import type { Account } from '#lib/features/auth/api.ts';
 import type { DraftApi, DraftMetadata, TranslationSource } from '#lib/features/drafts/api.ts';
 import { STUDIO_ROUTES, type EditorRoutes } from '../editor-routes.ts';
 import {
@@ -26,7 +27,7 @@ export interface DraftTranslation {
 export type DraftListing =
 	| { kind: 'signed-out' }
 	| { kind: 'failed'; failure: ApiFailure }
-	| { kind: 'ready'; entries: readonly DraftEntry[] };
+	| { kind: 'ready'; entries: readonly DraftEntry[]; account: Account };
 
 export interface DraftEntry {
 	key: string;
@@ -34,6 +35,7 @@ export interface DraftEntry {
 	location: DraftLocation;
 	updatedAt: string;
 	unsaved: boolean;
+	language?: string;
 	translation?: DraftTranslation;
 }
 
@@ -50,6 +52,7 @@ function describeServerDraft(draft: DraftMetadata): DraftEntry {
 		title,
 		updatedAt,
 		unsaved: false,
+		language: draft.language,
 		...describeTranslation(draft.translationSource, draft.language)
 	};
 	if (kind === 'profile') return { ...shared, key: PROFILE_KEY, location: { kind } };
@@ -67,8 +70,14 @@ function describeLocalDraft(local: LocalDraft): DraftEntry[] {
 	if (target.kind === 'article') {
 		return [{ ...shared, location: { kind: 'article', articleId: target.articleId } }];
 	}
-	if (target.kind === 'profile') return [{ ...shared, location: { kind: 'profile' } }];
-	const article = { ...shared, ...describeTranslation(target.translationSource, target.language) };
+	if (target.kind === 'profile') {
+		return [{ ...shared, language: target.language, location: { kind: 'profile' } }];
+	}
+	const article = {
+		...shared,
+		language: target.language,
+		...describeTranslation(target.translationSource, target.language)
+	};
 	if (newId !== undefined) return [{ ...article, location: { kind: 'new', id: newId } }];
 	return draft ? [{ ...article, location: { kind: 'draft', draftId: draft.id } }] : [];
 }
@@ -121,5 +130,9 @@ export async function loadOwnDrafts(api: DraftApi, local: LocalDrafts): Promise<
 	const drafts = await api.list();
 	if (!drafts.ok) return { kind: 'failed', failure: drafts.failure };
 	const pending = await listLocalDrafts(local, lookup.credentials.account.id);
-	return { kind: 'ready', entries: mergeDraftEntries(drafts.value, pending) };
+	return {
+		kind: 'ready',
+		entries: mergeDraftEntries(drafts.value, pending),
+		account: lookup.credentials.account
+	};
 }

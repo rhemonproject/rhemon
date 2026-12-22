@@ -8,10 +8,11 @@
 	import DialogField from '../ui/DialogField.svelte';
 
 	interface Props {
+		purpose?: 'edit' | 'translate';
 		onopen?: () => void;
 	}
 
-	let { onopen }: Props = $props();
+	let { purpose = 'edit', onopen }: Props = $props();
 
 	let value = $state('');
 	let invalid = $state(false);
@@ -22,7 +23,11 @@
 		invalid = article === undefined;
 		if (article === undefined) return;
 		onopen?.();
-		void goto(resolve('/studio/[article]', { article }));
+		void goto(
+			purpose === 'translate'
+				? resolve('/studio/translate/[article]', { article })
+				: resolve('/studio/[article]', { article })
+		);
 	}
 </script>
 
@@ -30,13 +35,17 @@
 	<DialogField
 		label={m.studio_open_form_label()}
 		placeholder={m.studio_open_form_placeholder()}
-		hint={m.studio_open_form_hint()}
+		hint={purpose === 'translate' ? m.studio_start_translate_hint() : m.studio_open_form_hint()}
 		error={invalid ? m.studio_open_form_error() : undefined}
 		oninput={() => (invalid = false)}
 		bind:value
 	/>
 	<div class="actions">
-		<ActionButton type="submit">{m.studio_command_open_article()}</ActionButton>
+		<ActionButton type="submit">
+			{purpose === 'translate'
+				? m.studio_start_translate_submit()
+				: m.studio_command_open_article()}
+		</ActionButton>
 	</div>
 </form>
 

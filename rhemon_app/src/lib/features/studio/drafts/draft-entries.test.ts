@@ -77,6 +77,18 @@ describe('mergeDraftEntries', () => {
 		expect(mergeDraftEntries([], [unsaved])).toMatchObject([unsavedEntry]);
 	});
 
+	it('names the language of saved and local drafts', () => {
+		const saved: DraftMetadata = {
+			...serverDraft('one', null, '2026-12-18T10:00:00Z'),
+			language: 'de'
+		};
+		const unsaved = localDraft(newArticleKey('n'), { kind: 'new', slug: null, language: 'fr' });
+		expect(mergeDraftEntries([saved], [unsaved]).map(({ language }) => language)).toEqual([
+			'fr',
+			'de'
+		]);
+	});
+
 	it('leaves out local records without unsaved changes', () => {
 		const saved = {
 			...localDraft(newArticleKey('n'), { kind: 'new', slug: null, language: 'und' }),
@@ -190,7 +202,7 @@ describe('loadOwnDrafts', () => {
 			accountId: ADA.id
 		});
 		const listing = await loadOwnDrafts(server, local);
-		expect(listing).toMatchObject({ kind: 'ready' });
+		expect(listing).toMatchObject({ kind: 'ready', account: ADA });
 		expect(listing.kind === 'ready' && listing.entries.map(({ location }) => location)).toEqual(
 			expect.arrayContaining([
 				{ kind: 'draft', draftId: 'draft-1' },

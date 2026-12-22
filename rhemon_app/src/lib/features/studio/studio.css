@@ -48,6 +48,8 @@
 	--studio-gap-4: 0.5rem;
 	--studio-gap-5: 0.75rem;
 	--studio-gap-6: 1rem;
+	--studio-gap-7: 1.5rem;
+	--studio-gap-8: 2.5rem;
 
 	--studio-icon-size-xs: 0.75rem;
 	--studio-icon-stroke: 1.25px;
@@ -74,6 +76,14 @@
 	--studio-dialog-width-xl: 52rem;
 	--studio-popover-width-sm: 16rem;
 	--studio-popover-width: 20rem;
+	--studio-sheet-width: 26rem;
+
+	--studio-start-navigation-width: 13rem;
+	--studio-start-content-width: 64rem;
+	--studio-start-card-width: 10rem;
+	--studio-start-card-icon-size: 1.75rem;
+	--studio-start-search-width: 20rem;
+	--studio-start-text-width: 36rem;
 
 	--studio-layer-canvas: 1;
 	--studio-layer-overlay: 2;
