@@ -5,6 +5,7 @@
 	import AssetsPanel from '../panels/assets/AssetsPanel.svelte';
 	import InsertPanel from '../panels/insert/InsertPanel.svelte';
 	import LayersPanel from '../panels/layers/LayersPanel.svelte';
+	import SourcesPanel from '../panels/sources/SourcesPanel.svelte';
 	import {
 		getStudioSession,
 		PANEL_WIDTH_LIMITS,
@@ -19,7 +20,8 @@
 	const TABS: readonly { id: LeftPanelTab; label: string }[] = [
 		{ id: 'layers', label: m.studio_left_tab_layers() },
 		{ id: 'insert', label: m.studio_left_tab_insert() },
-		{ id: 'assets', label: m.studio_left_tab_assets() }
+		{ id: 'assets', label: m.studio_left_tab_assets() },
+		{ id: 'sources', label: m.studio_left_tab_sources() }
 	];
 	const ID_PREFIX = 'studio-left';
 </script>
@@ -51,8 +53,10 @@
 			<LayersPanel />
 		{:else if session.panels.leftTab === 'insert'}
 			<InsertPanel />
-		{:else}
+		{:else if session.panels.leftTab === 'assets'}
 			<AssetsPanel />
+		{:else}
+			<SourcesPanel />
 		{/if}
 	</div>
 	<Splitter

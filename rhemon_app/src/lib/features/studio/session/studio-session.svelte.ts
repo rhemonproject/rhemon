@@ -81,7 +81,7 @@ import { listDocumentIdentities } from './document-identity.ts';
 export { BREAKPOINT_LABELS };
 
 export type { StudioDensity, StudioTheme, StudioThemePreference };
-export type LeftPanelTab = 'layers' | 'insert' | 'assets';
+export type LeftPanelTab = 'layers' | 'insert' | 'assets' | 'sources';
 export type InspectorTab = 'design' | 'content' | 'document';
 export type ArtboardTheme = 'light' | 'dark';
 export type AssetsView = 'document' | 'own' | 'public';

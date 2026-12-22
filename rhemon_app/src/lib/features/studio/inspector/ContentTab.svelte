@@ -20,7 +20,6 @@
 	import PathContent from './PathContent.svelte';
 	import PlannedSection from './PlannedSection.svelte';
 	import { resolveSelectionKind } from './selection-kind.ts';
-	import SelectionHeader from './SelectionHeader.svelte';
 	import StructureSection from './StructureSection.svelte';
 	import TableContent from './TableContent.svelte';
 	import TextSection from './TextSection.svelte';
@@ -48,7 +47,6 @@
 	/>
 	<IssuesSection {ids} />
 {:else}
-	<SelectionHeader nodes={[node]} document={editor.document} />
 	{#if kind === 'figure'}
 		<FigureContent {id} {node} />
 		<CitationsSection {node} hideWhenEmpty />

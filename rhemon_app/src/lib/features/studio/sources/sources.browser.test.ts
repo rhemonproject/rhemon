@@ -138,9 +138,9 @@ describe('sources in Studio', () => {
 			{ type: 'citation', id: expect.any(String) as string, sources: [sourceId], locator: 'p. 4' }
 		]);
 
-		session.panels.leftTab = 'assets';
+		session.panels.leftTab = 'sources';
 		const row = page
-			.getByRole('tabpanel', { name: 'Assets' })
+			.getByRole('tabpanel', { name: 'Sources' })
 			.getByRole('listitem')
 			.filter({ hasText: SOURCE_TITLE });
 		await row.getByText(SOURCE_TITLE).click();

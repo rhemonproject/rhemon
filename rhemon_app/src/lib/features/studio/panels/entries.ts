@@ -19,6 +19,8 @@ import {
 	type HeadingLevel
 } from '#lib/features/documents/headings.ts';
 import type { ArticleDocument, Breakpoint, NodeId } from '#lib/features/documents/types.ts';
+import type { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
+import { renameLayer } from '../canvas/layer-edits.ts';
 import { listStackingOrder } from '../canvas/layers.ts';
 import { carriesLayerFields, mapLayerLocks } from '../canvas/locks.ts';
 import type { LayerView } from '../session/studio-preferences.ts';
@@ -41,7 +43,7 @@ export interface LayerRowOptions {
 
 type ChildMap = ReadonlyMap<NodeId, readonly NodeId[]>;
 
-interface LayerLabels {
+export interface LayerLabels {
 	label: string;
 	typeLabel: string;
 	icon: ElementIcon;
@@ -68,6 +70,21 @@ export function readLayerName(document: ArticleDocument, id: NodeId): string | u
 	return carriesLayerFields(node) && typeof name === 'string' && name.trim() !== ''
 		? name
 		: undefined;
+}
+
+export function describeLayer(
+	document: ArticleDocument,
+	tree: DocumentTree,
+	id: NodeId
+): LayerLabels {
+	return labelLayer(document, tree, deriveHeadingLevels(document, tree), id);
+}
+
+export function commitLayerName(editor: CanvasEditor, id: NodeId, value: string): boolean {
+	const { document, tree } = editor;
+	const unnamed = readLayerName(document, id) === undefined;
+	if (unnamed && value.trim() === describeLayer(document, tree, id).label) return false;
+	return renameLayer(editor, id, value);
 }
 
 function labelLayer(

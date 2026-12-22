@@ -22,7 +22,6 @@
 	import PathDesign from './PathDesign.svelte';
 	import ResponsiveSection from './ResponsiveSection.svelte';
 	import { resolveSelectionKind } from './selection-kind.ts';
-	import SelectionHeader from './SelectionHeader.svelte';
 	import ShapeKindSection from './ShapeKindSection.svelte';
 	import TableDesign from './TableDesign.svelte';
 	import TransformSection from './TransformSection.svelte';
@@ -54,7 +53,6 @@
 		/>
 	{/if}
 {:else}
-	<SelectionHeader {nodes} document={editor.document} />
 	<StylePresetSection />
 	{#if kind === 'connector'}
 		{#if ids.length === 1}

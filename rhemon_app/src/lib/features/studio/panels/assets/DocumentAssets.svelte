@@ -2,24 +2,18 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import Plus from '@lucide/svelte/icons/plus';
-	import type { NodeId } from '#lib/features/documents/types.ts';
 	import { showNode } from '../../shell/show-node.ts';
 	import { getStudioSession } from '../../session/studio-session.svelte.ts';
-	import { listSourceOverviews } from '../../sources/source-usage.ts';
-	import { canAddSource, describeSourceLimit } from '../../sources/studio-sources.svelte.ts';
 	import IconButton from '../../ui/IconButton.svelte';
 	import PanelSection from '../../ui/PanelSection.svelte';
 	import { listBackgroundAssets, listFigureAssets } from './assets.ts';
 	import MediaRow from './MediaRow.svelte';
-	import SourceRow from './SourceRow.svelte';
 
 	const session = getStudioSession();
 	const { editor } = session;
 
 	const figures = $derived(listFigureAssets(editor.document, editor.tree));
 	const backgrounds = $derived(listBackgroundAssets(editor.document, editor.tree));
-	const sources = $derived(listSourceOverviews(editor.document, editor.tree));
-	const addable = $derived(canAddSource(editor.document));
 </script>
 
 <div class="document-assets">
@@ -62,33 +56,6 @@
 						onselect={() => void showNode(session, background.id)}
 						onhover={(hovered) =>
 							(editor.hoveredId = hovered && !isPage ? background.id : undefined)}
-					/>
-				{/each}
-			</ul>
-		{/if}
-	</PanelSection>
-	<PanelSection title={m.studio_field_sources()}>
-		{#snippet actions()}
-			<span class="count">{sources.length}</span>
-			<IconButton
-				icon={Plus}
-				label={m.studio_assets_add_source()}
-				size="sm"
-				disabled={!addable}
-				reason={describeSourceLimit()}
-				onclick={() => session.sources.openSource()}
-			/>
-		{/snippet}
-		{#if sources.length === 0}
-			<p class="empty">{m.studio_assets_no_sources()}</p>
-		{:else}
-			<ul class="list">
-				{#each sources as source (source.id)}
-					<SourceRow
-						{source}
-						onedit={() => session.sources.openSource(source.id)}
-						onremove={() => session.sources.openRemoval(source.id)}
-						onshow={(id: NodeId) => void showNode(session, id)}
 					/>
 				{/each}
 			</ul>

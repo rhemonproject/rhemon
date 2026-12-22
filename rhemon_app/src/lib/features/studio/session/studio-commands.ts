@@ -32,7 +32,8 @@ import { TOOLS } from './tools.ts';
 const PANEL_TABS: readonly { tab: LeftPanelTab; label: () => string; key: string }[] = [
 	{ tab: 'layers', label: m.studio_command_show_layers, key: '1' },
 	{ tab: 'insert', label: m.studio_command_show_insert_library, key: '2' },
-	{ tab: 'assets', label: m.studio_command_show_assets, key: '3' }
+	{ tab: 'assets', label: m.studio_command_show_assets, key: '3' },
+	{ tab: 'sources', label: m.studio_command_show_sources, key: '4' }
 ];
 
 const THEMES: readonly { theme: StudioThemePreference; label: () => string }[] = [

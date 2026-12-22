@@ -3,16 +3,16 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { tick, untrack } from 'svelte';
 	import type { NodeId } from '#lib/features/documents/types.ts';
-	import { renameLayer, toggleLayerLocks } from '../../canvas/layer-edits.ts';
+	import { toggleLayerLocks } from '../../canvas/layer-edits.ts';
 	import type { ReadingTarget } from '../../canvas/layer-moves.ts';
 	import type { LayerView } from '../../session/studio-preferences.ts';
 	import { getStudioSession } from '../../session/studio-session.svelte.ts';
 	import Segmented from '../../ui/Segmented.svelte';
 	import {
+		commitLayerName,
 		listAncestors,
 		listLayerRows,
 		listSelectionDescendants,
-		readLayerName,
 		reuseLayerRows
 	} from '../entries.ts';
 	import { moveFocusIndex } from '../roving-focus.ts';
@@ -190,8 +190,7 @@
 
 	function finishRename(row: LayerRow, value: string) {
 		layerTree.renamingId = undefined;
-		const unnamed = readLayerName(editor.document, row.id) === undefined;
-		if (!(unnamed && value.trim() === row.label)) renameLayer(editor, row.id, value);
+		commitLayerName(editor, row.id, value);
 		void focusRow(row.id);
 	}
 

@@ -3,6 +3,7 @@
 import { m } from '#lib/paraglide/messages.js';
 import {
 	describeLockToggleBlocker,
+	isLockToggleUnlocking,
 	listLayerTargets,
 	toggleLayerLocks
 } from '../../canvas/layer-edits.ts';
@@ -65,6 +66,7 @@ export function createLayerCommands(session: StudioSession): Command[] {
 			shortcuts: [{ key: 'l', code: 'KeyL', mod: true, shift: true }],
 			isAvailable: () => describeLockToggleBlocker(editor, editor.selection.ids) === undefined,
 			unavailableReason: () => describeLockToggleBlocker(editor, editor.selection.ids),
+			isActive: () => isLockToggleUnlocking(editor, editor.selection.ids),
 			run: () => toggleLayerLocks(editor, editor.selection.ids)
 		},
 		{

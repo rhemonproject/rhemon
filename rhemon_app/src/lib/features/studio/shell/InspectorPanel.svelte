@@ -3,6 +3,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import PanelRightClose from '@lucide/svelte/icons/panel-right-close';
 	import Inspector from '../inspector/Inspector.svelte';
+	import SelectionHeader from '../inspector/SelectionHeader.svelte';
 	import {
 		getStudioSession,
 		PANEL_WIDTH_LIMITS,
@@ -23,6 +24,7 @@
 </script>
 
 <aside class="inspector-panel" aria-label={m.studio_inspector_label()}>
+	<SelectionHeader />
 	<header class="header">
 		<PanelTabs
 			label={m.studio_inspector_label()}
@@ -61,7 +63,7 @@
 	.inspector-panel {
 		position: relative;
 		display: grid;
-		grid-template-rows: var(--studio-panel-header-height) minmax(0, 1fr);
+		grid-template-rows: auto var(--studio-panel-header-height) minmax(0, 1fr);
 		min-inline-size: 0;
 		border-inline-start: 1px solid var(--studio-border);
 		background-color: var(--studio-panel);
