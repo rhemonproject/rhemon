@@ -138,7 +138,7 @@
 
 <style>
 	.shortcuts {
-		inline-size: min(44rem, calc(100vw - 2rem));
+		inline-size: min(var(--studio-dialog-width-lg), calc(100vw - 2rem));
 		max-block-size: calc(100vh - 4rem);
 		padding: 0;
 		border: 0;

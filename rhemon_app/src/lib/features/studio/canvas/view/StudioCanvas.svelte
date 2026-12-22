@@ -343,6 +343,7 @@
 				projection={{ origin: rulerOrigin[axis], scale: editor.screenScale }}
 				range={rulerRanges?.[axis]}
 				theme={session.theme}
+				density={session.density}
 				onguidestart={(event: PointerEvent) =>
 					startGuideDrag(event, guideAxisForRuler(axis), undefined)}
 			/>

@@ -22,7 +22,7 @@
 	let {
 		title,
 		element = $bindable(),
-		width = '28rem',
+		width = 'var(--studio-dialog-width)',
 		locked = false,
 		fixedActions = false,
 		children,

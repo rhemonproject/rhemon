@@ -85,7 +85,7 @@
 		z-index: var(--studio-layer-overlay);
 		display: grid;
 		place-items: center;
-		outline: 1px dashed var(--studio-accent);
+		outline: 1px dashed var(--studio-interaction);
 		background-color: color-mix(in oklab, var(--studio-panel) 60%, transparent);
 	}
 
@@ -110,7 +110,7 @@
 		gap: var(--studio-gap-2);
 		inline-size: max-content;
 		min-inline-size: 9rem;
-		max-inline-size: 16rem;
+		max-inline-size: var(--studio-popover-width-sm);
 		padding: var(--studio-gap-2) var(--studio-gap-3) var(--studio-gap-2) var(--studio-gap-4);
 		border-radius: var(--studio-radius-lg);
 		background-color: var(--studio-panel);

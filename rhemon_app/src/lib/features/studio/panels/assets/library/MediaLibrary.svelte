@@ -239,7 +239,7 @@
 	}
 
 	.receiving {
-		box-shadow: inset 0 0 0 1px var(--studio-accent);
+		box-shadow: inset 0 0 0 1px var(--studio-interaction);
 	}
 
 	.toolbar {
@@ -284,7 +284,7 @@
 	}
 
 	.notice a {
-		color: var(--studio-accent-text);
+		color: var(--studio-interaction-text);
 	}
 
 	.empty {

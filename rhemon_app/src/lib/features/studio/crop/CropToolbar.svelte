@@ -81,6 +81,6 @@
 
 	.zoom input {
 		inline-size: 8rem;
-		accent-color: var(--studio-accent);
+		accent-color: var(--studio-interaction);
 	}
 </style>

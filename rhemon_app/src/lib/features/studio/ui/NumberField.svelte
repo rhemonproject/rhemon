@@ -187,8 +187,8 @@
 		border-radius: var(--studio-radius);
 		background-color: var(--studio-field);
 		transition:
-			background-color var(--studio-duration) linear,
-			box-shadow var(--studio-duration) linear;
+			background-color var(--studio-duration) var(--studio-easing),
+			box-shadow var(--studio-duration) var(--studio-easing);
 	}
 
 	.number-field:hover:not(.disabled) {
@@ -197,7 +197,7 @@
 
 	.number-field:focus-within {
 		background-color: var(--studio-field);
-		box-shadow: inset 0 0 0 1px var(--studio-accent);
+		box-shadow: inset 0 0 0 1px var(--studio-interaction);
 	}
 
 	.affix {
@@ -209,7 +209,7 @@
 		color: var(--studio-text-subtle);
 		font-size: var(--studio-font-size-sm);
 		user-select: none;
-		transition: color var(--studio-duration) linear;
+		transition: color var(--studio-duration) var(--studio-easing);
 	}
 
 	.affix :global(.studio-icon) {

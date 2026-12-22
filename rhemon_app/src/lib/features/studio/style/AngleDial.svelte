@@ -72,6 +72,6 @@
 		inline-size: var(--studio-gap-2);
 		block-size: var(--studio-gap-2);
 		border-radius: 50%;
-		background-color: var(--studio-accent);
+		background-color: var(--studio-interaction);
 	}
 </style>

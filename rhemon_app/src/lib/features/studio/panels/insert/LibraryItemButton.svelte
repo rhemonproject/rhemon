@@ -51,12 +51,12 @@
 		color: var(--studio-text);
 		text-align: start;
 		transition:
-			background-color var(--studio-duration) linear,
-			color var(--studio-duration) linear;
+			background-color var(--studio-duration) var(--studio-easing),
+			color var(--studio-duration) var(--studio-easing);
 	}
 
 	.library-item:focus-visible {
-		outline: 1px solid var(--studio-accent);
+		outline: 1px solid var(--studio-interaction);
 		outline-offset: -1px;
 	}
 
@@ -109,8 +109,8 @@
 		background-color: var(--studio-field);
 		color: var(--studio-text-muted);
 		transition:
-			border-color var(--studio-duration) linear,
-			color var(--studio-duration) linear;
+			border-color var(--studio-duration) var(--studio-easing),
+			color var(--studio-duration) var(--studio-easing);
 	}
 
 	.tile .label {

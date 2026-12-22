@@ -172,7 +172,7 @@
 
 	.sign-in {
 		align-self: center;
-		color: var(--studio-accent-text);
+		color: var(--studio-interaction-text);
 		font-weight: var(--font-weight-semibold);
 	}
 </style>

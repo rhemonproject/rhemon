@@ -23,7 +23,7 @@
 	});
 </script>
 
-<Dialog bind:element title={m.studio_chart_data()} width="52rem" {onclose}>
+<Dialog bind:element title={m.studio_chart_data()} width="var(--studio-dialog-width-xl)" {onclose}>
 	<ChartDataGrid {data} height="min(32rem, 60vh)" {onchange} {onundo} {onredo} />
 	{#snippet actions()}
 		<ActionButton

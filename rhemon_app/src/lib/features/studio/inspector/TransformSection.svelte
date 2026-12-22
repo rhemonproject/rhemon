@@ -127,7 +127,7 @@
 	}
 
 	.grid > :global(.icon-button[aria-pressed='true']) {
-		color: var(--studio-accent-text);
+		color: var(--studio-interaction-text);
 	}
 
 	.reason {

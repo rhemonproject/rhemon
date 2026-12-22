@@ -91,8 +91,8 @@
 		font-size: var(--studio-font-size-sm);
 		white-space: nowrap;
 		transition:
-			background-color var(--studio-duration) linear,
-			color var(--studio-duration) linear;
+			background-color var(--studio-duration) var(--studio-easing),
+			color var(--studio-duration) var(--studio-easing);
 	}
 
 	.segment :global(.studio-icon) {

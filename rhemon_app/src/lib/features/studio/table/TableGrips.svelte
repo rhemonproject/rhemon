@@ -144,16 +144,16 @@
 		inset: 1px;
 		border-radius: calc(var(--studio-radius) / 2);
 		background-color: color-mix(in oklab, var(--studio-text-subtle) 45%, var(--studio-raised));
-		transition: background-color var(--studio-duration) linear;
+		transition: background-color var(--studio-duration) var(--studio-easing);
 	}
 
 	.grip.active::before {
-		background-color: color-mix(in oklab, var(--studio-accent) 45%, var(--studio-raised));
+		background-color: color-mix(in oklab, var(--studio-interaction) 45%, var(--studio-raised));
 	}
 
 	.grip:hover::before,
 	.grip.selected::before {
-		background-color: var(--studio-accent);
+		background-color: var(--studio-interaction);
 	}
 
 	.add {
@@ -164,12 +164,12 @@
 		background-color: color-mix(in oklab, var(--studio-text-subtle) 15%, var(--studio-raised));
 		color: var(--studio-text-muted);
 		pointer-events: auto;
-		transition: background-color var(--studio-duration) linear;
+		transition: background-color var(--studio-duration) var(--studio-easing);
 	}
 
 	.add:hover {
-		background-color: var(--studio-accent);
-		color: var(--studio-on-accent);
+		background-color: var(--studio-interaction);
+		color: var(--studio-on-interaction);
 	}
 
 	.add :global(.studio-icon) {
@@ -190,7 +190,7 @@
 
 	.drop-line {
 		position: absolute;
-		background-color: var(--studio-accent);
+		background-color: var(--studio-interaction);
 	}
 
 	.drop-line.row {

@@ -1,12 +1,11 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 
 .studio.simple-controls {
-	--studio-accent: var(--color-action);
-	--studio-on-accent: var(--color-on-action);
-	--studio-accent-text: var(--color-accent);
+	--studio-interaction: var(--color-action);
+	--studio-on-interaction: var(--color-on-action);
+	--studio-interaction-text: var(--color-accent);
 	--studio-font-size: var(--font-size-sm);
 	--studio-font-size-sm: var(--font-size-sm);
-	--studio-font-size-xs: var(--font-size-xs);
 	--studio-font-size-title: var(--font-size-lg);
 	--studio-line-height: var(--line-height-normal);
 	--studio-gap-1: var(--space-1);

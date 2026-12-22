@@ -24,11 +24,17 @@
 	);
 </script>
 
+<line class="halo" x1={start.x} y1={start.y} x2={end.x} y2={end.y} />
 <line class="snap-guide" x1={start.x} y1={start.y} x2={end.x} y2={end.y} />
 
 <style>
+	.halo {
+		stroke: var(--studio-guide-halo);
+		stroke-width: 3;
+	}
+
 	.snap-guide {
-		stroke: var(--studio-accent);
+		stroke: var(--studio-guide);
 		stroke-width: 1;
 	}
 </style>

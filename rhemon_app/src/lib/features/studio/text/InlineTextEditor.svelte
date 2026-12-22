@@ -94,8 +94,8 @@
 		user-select: text;
 		white-space: pre-wrap;
 		overflow-wrap: break-word;
-		caret-color: var(--studio-accent);
-		box-shadow: 0 0 0 1px var(--studio-accent);
+		caret-color: var(--studio-interaction);
+		box-shadow: 0 0 0 1px var(--studio-interaction);
 	}
 
 	:global(.studio-text-editor .studio-list) {
@@ -162,6 +162,6 @@
 	}
 
 	:global(.studio-text-editor .ProseMirror-selectednode) {
-		outline: 2px solid var(--studio-accent);
+		outline: 2px solid var(--studio-interaction);
 	}
 </style>

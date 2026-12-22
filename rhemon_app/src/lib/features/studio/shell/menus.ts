@@ -239,6 +239,12 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				},
 				{
 					kind: 'submenu',
+					id: 'density',
+					label: m.studio_menu_density(),
+					entries: [entry('density-compact'), entry('density-comfortable')]
+				},
+				{
+					kind: 'submenu',
 					id: 'language',
 					label: m.language_label(),
 					entries: listLanguageEntries()

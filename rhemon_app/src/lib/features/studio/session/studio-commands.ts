@@ -22,6 +22,7 @@ import {
 import { downloadDocument } from './download.ts';
 import type {
 	LeftPanelTab,
+	StudioDensity,
 	StudioSession,
 	StudioThemePreference
 } from './studio-session.svelte.ts';
@@ -38,6 +39,11 @@ const THEMES: readonly { theme: StudioThemePreference; label: () => string }[] =
 	{ theme: 'system', label: m.studio_theme_system },
 	{ theme: 'dark', label: m.studio_theme_dark },
 	{ theme: 'light', label: m.studio_theme_light }
+];
+
+const DENSITIES: readonly { density: StudioDensity; label: () => string }[] = [
+	{ density: 'compact', label: m.studio_density_compact },
+	{ density: 'comfortable', label: m.studio_density_comfortable }
 ];
 
 const BREAKPOINT_ORDER: readonly Breakpoint[] = ['wide', 'medium', 'compact'];
@@ -152,6 +158,13 @@ function createViewCommands(session: StudioSession): Command[] {
 			isAvailable: () => true,
 			isActive: () => session.themePreference === theme,
 			run: () => session.setTheme(theme)
+		})),
+		...DENSITIES.map(({ density, label }) => ({
+			id: `density-${density}`,
+			label: label(),
+			isAvailable: () => true,
+			isActive: () => session.density === density,
+			run: () => session.setDensity(density)
 		})),
 		{
 			id: 'toggle-single-key-shortcuts',

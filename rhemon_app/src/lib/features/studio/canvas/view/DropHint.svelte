@@ -22,7 +22,7 @@
 		align-items: end;
 		justify-content: center;
 		padding-block-end: var(--studio-gap-6);
-		box-shadow: inset 0 0 0 2px var(--studio-accent);
+		box-shadow: inset 0 0 0 2px var(--studio-interaction);
 		pointer-events: none;
 	}
 

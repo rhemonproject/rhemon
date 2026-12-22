@@ -140,7 +140,7 @@
 
 	.group-status {
 		color: var(--studio-text-subtle);
-		font-size: var(--studio-font-size-xs);
+		font-size: var(--studio-font-size-sm);
 	}
 
 	.items {

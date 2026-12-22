@@ -36,11 +36,12 @@
 
 	.publish.available {
 		border-color: transparent;
-		background-color: var(--studio-accent);
-		color: var(--studio-on-accent);
+		background-color: var(--studio-action);
+		color: var(--studio-on-action);
+		transition: background-color var(--studio-duration) var(--studio-easing);
 	}
 
 	.publish.available:hover {
-		background-color: color-mix(in oklab, var(--studio-accent) 90%, var(--studio-text));
+		background-color: var(--studio-action-hover);
 	}
 </style>

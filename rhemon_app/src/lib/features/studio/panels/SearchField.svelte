@@ -94,7 +94,7 @@
 	}
 
 	input:focus {
-		border-color: var(--studio-accent);
+		border-color: var(--studio-interaction);
 	}
 
 	.clear {

@@ -18,7 +18,7 @@
 			<Button onclick={() => void goto(resolve('/edit/drafts/new'))}>{m.simple_start_new()}</Button>
 		{/snippet}
 	</PageHeading>
-	<div class="studio simple-controls start-drafts">
+	<div class="studio simple-controls start-drafts" data-studio-density="comfortable">
 		<DraftList routes={EDIT_ROUTES} emptyText={m.simple_start_empty()} headingLevel={2} />
 	</div>
 	<p class="studio-link"><a href={resolve('/studio')}>{m.simple_start_studio()}</a></p>

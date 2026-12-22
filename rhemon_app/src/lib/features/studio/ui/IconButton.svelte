@@ -59,8 +59,8 @@
 		border-radius: var(--studio-radius);
 		color: var(--studio-text-muted);
 		transition:
-			background-color var(--studio-duration) linear,
-			color var(--studio-duration) linear;
+			background-color var(--studio-duration) var(--studio-easing),
+			color var(--studio-duration) var(--studio-easing);
 	}
 
 	.sm {
@@ -89,8 +89,8 @@
 
 	.active,
 	.active:hover:not([aria-disabled]) {
-		background-color: var(--studio-pressed);
-		color: var(--studio-accent-text);
+		background-color: var(--studio-interaction-weak);
+		color: var(--studio-interaction-text);
 	}
 
 	.icon-button[aria-disabled] {

@@ -94,8 +94,8 @@
 		font-size: var(--studio-font-size);
 		outline: none;
 		transition:
-			background-color var(--studio-duration) linear,
-			box-shadow var(--studio-duration) linear;
+			background-color var(--studio-duration) var(--studio-easing),
+			box-shadow var(--studio-duration) var(--studio-easing);
 	}
 
 	input {
@@ -118,7 +118,7 @@
 	input:focus,
 	textarea:focus {
 		background-color: var(--studio-field);
-		box-shadow: inset 0 0 0 1px var(--studio-accent);
+		box-shadow: inset 0 0 0 1px var(--studio-interaction);
 	}
 
 	input::placeholder,

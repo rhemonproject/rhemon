@@ -227,7 +227,8 @@
 	}
 
 	.zoom-value {
-		min-inline-size: 2.75rem;
+		min-inline-size: var(--studio-zoom-value-width);
+		font-variant-numeric: tabular-nums;
 		block-size: var(--studio-control-height-sm);
 		border-radius: var(--studio-radius);
 		text-align: center;

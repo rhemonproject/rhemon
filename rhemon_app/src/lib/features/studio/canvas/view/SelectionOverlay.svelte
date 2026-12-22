@@ -119,13 +119,13 @@
 	}
 
 	.overlay :global(.hover-outline) {
-		stroke: var(--studio-accent);
+		stroke: var(--studio-interaction);
 		stroke-width: 1;
 		opacity: 0.7;
 	}
 
 	.overlay :global(.selection-outline) {
-		stroke: var(--studio-accent);
+		stroke: var(--studio-interaction);
 		stroke-width: 1;
 	}
 
@@ -135,7 +135,7 @@
 	}
 
 	.overlay :global(.group-outline) {
-		stroke: var(--studio-accent);
+		stroke: var(--studio-interaction);
 		stroke-width: 1;
 		stroke-dasharray: var(--studio-dash);
 	}
@@ -145,8 +145,8 @@
 	}
 
 	.marquee {
-		fill: color-mix(in oklch, var(--studio-accent) 10%, transparent);
-		stroke: var(--studio-accent);
+		fill: color-mix(in oklch, var(--studio-interaction) 10%, transparent);
+		stroke: var(--studio-interaction);
 		stroke-width: 1;
 	}
 
@@ -155,9 +155,9 @@
 		z-index: var(--studio-layer-overlay);
 		padding: 0.0625rem var(--studio-gap-3);
 		border-radius: var(--studio-radius);
-		background-color: var(--studio-accent);
-		color: var(--studio-on-accent);
-		font-size: var(--studio-font-size-xs);
+		background-color: var(--studio-interaction);
+		color: var(--studio-on-interaction);
+		font-size: var(--studio-font-size-sm);
 		line-height: 1.4;
 		white-space: nowrap;
 		transform: translateX(-50%);

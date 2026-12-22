@@ -15,7 +15,9 @@
 <div class="shell">
 	<EditorHeader />
 	<main id="main-content" tabindex="-1">
-		<div class="studio simple-controls simple-page">{@render children()}</div>
+		<div class="studio simple-controls simple-page" data-studio-density="comfortable">
+			{@render children()}
+		</div>
 	</main>
 </div>
 

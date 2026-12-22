@@ -98,7 +98,7 @@
 
 	.line {
 		fill: none;
-		stroke: var(--studio-accent);
+		stroke: var(--studio-interaction);
 		stroke-width: 1;
 		vector-effect: non-scaling-stroke;
 	}
@@ -115,14 +115,14 @@
 
 	.connector-overlay :global(.target-outline) {
 		fill: none;
-		stroke: var(--studio-accent);
+		stroke: var(--studio-interaction);
 		stroke-width: 1;
 	}
 
 	.end,
 	.anchor {
-		fill: #ffffff;
-		stroke: var(--studio-accent);
+		fill: var(--studio-handle-fill);
+		stroke: var(--studio-interaction);
 		stroke-width: 1.5;
 	}
 
@@ -132,6 +132,6 @@
 	}
 
 	.chosen {
-		fill: var(--studio-accent);
+		fill: var(--studio-interaction);
 	}
 </style>

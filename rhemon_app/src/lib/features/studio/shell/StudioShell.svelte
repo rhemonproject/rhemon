@@ -99,6 +99,7 @@
 <div
 	class="studio shell"
 	data-studio-theme={session.theme}
+	data-studio-density={session.density}
 	style:--left-width="{session.panels.leftOpen ? session.panels.leftWidth : 0}px"
 	style:--inspector-width="{session.panels.inspectorOpen ? session.panels.inspectorWidth : 0}px"
 >

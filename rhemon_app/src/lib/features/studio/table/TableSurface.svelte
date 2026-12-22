@@ -397,9 +397,9 @@
 		inset-block: 0;
 		inset-inline-start: calc(50% - 1px);
 		inline-size: 2px;
-		background-color: var(--studio-accent);
+		background-color: var(--studio-interaction);
 		opacity: 0;
-		transition: opacity var(--studio-duration) linear;
+		transition: opacity var(--studio-duration) var(--studio-easing);
 	}
 
 	.border:hover::after,
@@ -419,9 +419,9 @@
 		z-index: 1;
 		padding: 0.0625rem var(--studio-gap-3);
 		border-radius: var(--studio-radius);
-		background-color: var(--studio-accent);
-		color: var(--studio-on-accent);
-		font-size: var(--studio-font-size-xs);
+		background-color: var(--studio-interaction);
+		color: var(--studio-on-interaction);
+		font-size: var(--studio-font-size-sm);
 		font-variant-numeric: tabular-nums;
 		line-height: 1.4;
 		white-space: nowrap;
@@ -437,10 +437,10 @@
 	.highlight {
 		position: absolute;
 		margin: 1px;
-		box-shadow: inset 0 0 0 2px var(--studio-accent);
+		box-shadow: inset 0 0 0 2px var(--studio-interaction);
 	}
 
 	.highlight.range {
-		background-color: color-mix(in oklch, var(--studio-accent) 10%, transparent);
+		background-color: color-mix(in oklch, var(--studio-interaction) 10%, transparent);
 	}
 </style>

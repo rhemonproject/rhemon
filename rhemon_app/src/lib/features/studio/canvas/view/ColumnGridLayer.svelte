@@ -47,5 +47,10 @@
 	.column {
 		position: absolute;
 		background-color: var(--studio-column-grid);
+		box-shadow:
+			inset 1px 0 var(--studio-guide),
+			inset -1px 0 var(--studio-guide),
+			-1px 0 var(--studio-guide-halo),
+			1px 0 var(--studio-guide-halo);
 	}
 </style>

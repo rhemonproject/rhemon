@@ -113,7 +113,7 @@
 	.outline,
 	.stem {
 		fill: none;
-		stroke: var(--studio-accent);
+		stroke: var(--studio-interaction);
 		stroke-width: 1;
 	}
 
@@ -123,13 +123,13 @@
 
 	.anchor,
 	.knob {
-		fill: #ffffff;
-		stroke: var(--studio-accent);
+		fill: var(--studio-handle-fill);
+		stroke: var(--studio-interaction);
 		stroke-width: 1;
 	}
 
 	.selected,
 	.closing {
-		fill: var(--studio-accent);
+		fill: var(--studio-interaction);
 	}
 </style>

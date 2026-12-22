@@ -30,12 +30,12 @@
 
 	.action.primary {
 		border-color: transparent;
-		background-color: var(--studio-accent);
-		color: var(--studio-on-accent);
+		background-color: var(--studio-interaction);
+		color: var(--studio-on-interaction);
 	}
 
 	.action.primary:hover:not(:disabled) {
-		background-color: color-mix(in oklab, var(--studio-accent) 90%, var(--studio-text));
+		background-color: color-mix(in oklab, var(--studio-interaction) 90%, var(--studio-text));
 	}
 
 	.action:disabled {

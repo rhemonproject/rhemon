@@ -68,6 +68,7 @@
 	.guide::after {
 		position: absolute;
 		background-color: var(--studio-guide);
+		box-shadow: 0 0 0 1px var(--studio-guide-halo);
 		content: '';
 	}
 
@@ -110,9 +111,10 @@
 		padding: 0.0625rem var(--studio-gap-3);
 		border-radius: var(--studio-radius);
 		background-color: var(--studio-panel);
-		box-shadow: 0 0 0 1px var(--studio-guide);
-		color: var(--studio-text);
-		font-size: var(--studio-font-size-xs);
+		box-shadow: 0 0 0 1px var(--studio-border-strong);
+		color: var(--studio-guide-text);
+		font-size: var(--studio-font-size-sm);
+		font-variant-numeric: tabular-nums;
 		line-height: 1.4;
 		white-space: nowrap;
 	}

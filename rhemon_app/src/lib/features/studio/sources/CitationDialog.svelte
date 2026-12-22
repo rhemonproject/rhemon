@@ -93,7 +93,7 @@
 <Dialog
 	bind:element={dialog}
 	title={selected ? m.simple_citation_edit_title() : m.simple_citation_insert_title()}
-	width="32rem"
+	width="var(--studio-dialog-width-md)"
 	{onclose}
 >
 	{#if creating}
@@ -212,13 +212,13 @@
 	}
 
 	.source:has(:focus-visible) {
-		outline: 1px solid var(--studio-accent);
+		outline: 1px solid var(--studio-interaction);
 		outline-offset: -1px;
 	}
 
 	input {
 		margin: 0;
-		accent-color: var(--studio-accent);
+		accent-color: var(--studio-interaction);
 	}
 
 	.number {

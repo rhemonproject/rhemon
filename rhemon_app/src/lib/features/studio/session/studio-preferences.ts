@@ -37,3 +37,23 @@ export function storeLayerView(view: LayerView) {
 		console.warn('The Studio layer view could not be stored.', error);
 	}
 }
+
+const DENSITY_KEY = 'rhemon-studio-density';
+
+export type StudioDensity = 'compact' | 'comfortable';
+
+export function readDensity(): StudioDensity {
+	try {
+		return localStorage.getItem(DENSITY_KEY) === 'comfortable' ? 'comfortable' : 'compact';
+	} catch {
+		return 'compact';
+	}
+}
+
+export function storeDensity(density: StudioDensity) {
+	try {
+		localStorage.setItem(DENSITY_KEY, density);
+	} catch (error) {
+		console.warn('The Studio density could not be stored.', error);
+	}
+}

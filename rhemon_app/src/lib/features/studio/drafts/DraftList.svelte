@@ -111,7 +111,7 @@
 	}
 
 	.note a {
-		color: var(--studio-accent-text);
+		color: var(--studio-interaction-text);
 	}
 
 	.failed {

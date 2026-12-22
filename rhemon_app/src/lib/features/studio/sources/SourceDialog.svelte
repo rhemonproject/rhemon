@@ -43,7 +43,7 @@
 <Dialog
 	bind:element={dialog}
 	title={sourceId === undefined ? m.simple_sources_add() : m.simple_source_edit_title()}
-	width="32rem"
+	width="var(--studio-dialog-width-md)"
 	{onclose}
 >
 	<SourceFields id={formId} {item} onsave={save} />

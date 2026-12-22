@@ -36,7 +36,7 @@
 		block-size: 1rem;
 		border-radius: var(--radius-full);
 		background-color: var(--studio-pressed);
-		transition: background-color var(--studio-duration) linear;
+		transition: background-color var(--studio-duration) var(--studio-easing);
 	}
 
 	.thumb {
@@ -49,15 +49,15 @@
 		background-color: var(--studio-text-muted);
 		transition:
 			transform var(--studio-duration) var(--easing-standard),
-			background-color var(--studio-duration) linear;
+			background-color var(--studio-duration) var(--studio-easing);
 	}
 
 	.toggle[aria-checked='true'] {
-		background-color: var(--studio-accent);
+		background-color: var(--studio-interaction);
 	}
 
 	.toggle[aria-checked='true'] .thumb {
-		background-color: var(--studio-on-accent);
+		background-color: var(--studio-on-interaction);
 		transform: translateX(0.75rem);
 	}
 

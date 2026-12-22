@@ -106,7 +106,11 @@
 
 <svelte:window onkeydowncapture={handleShortcut} />
 
-<div class="studio simple-controls shell" onfocusout={handleFocusOut}>
+<div
+	class="studio simple-controls shell"
+	data-studio-density="comfortable"
+	onfocusout={handleFocusOut}
+>
 	<EditorBar bind:this={bar} bind:readerView />
 	<main id="main-content" tabindex="-1">
 		<h1 class="visually-hidden">

@@ -60,9 +60,12 @@ import { PublishedTextKind } from './published-text-kind.svelte.ts';
 import { createStudioCommands } from './studio-commands.ts';
 import { getLayerTreeState } from '../panels/layers/layer-tree-state.svelte.ts';
 import {
+	readDensity,
 	readLayerView,
 	readSingleKeyShortcuts,
-	storeSingleKeyShortcuts
+	storeDensity,
+	storeSingleKeyShortcuts,
+	type StudioDensity
 } from './studio-preferences.ts';
 import {
 	readStoredTheme,
@@ -77,7 +80,7 @@ import { listDocumentIdentities } from './document-identity.ts';
 
 export { BREAKPOINT_LABELS };
 
-export type { StudioTheme, StudioThemePreference };
+export type { StudioDensity, StudioTheme, StudioThemePreference };
 export type LeftPanelTab = 'layers' | 'insert' | 'assets';
 export type InspectorTab = 'design' | 'content' | 'document';
 export type ArtboardTheme = 'light' | 'dark';
@@ -213,6 +216,7 @@ export class StudioSession {
 	themePreference = $state<StudioThemePreference>('system');
 	readonly #colorScheme = new SystemColorScheme();
 	singleKeyShortcuts = $state(true);
+	density = $state<StudioDensity>('compact');
 	canvasElement: HTMLElement | undefined;
 	revealNode: ((id: NodeId) => void) | undefined;
 	placeMedia: ((media: LibraryMedia) => void) | undefined;
@@ -404,7 +408,13 @@ export class StudioSession {
 
 	restorePreferences() {
 		this.singleKeyShortcuts = readSingleKeyShortcuts();
+		this.density = readDensity();
 		getLayerTreeState(this).view = readLayerView();
+	}
+
+	setDensity(density: StudioDensity) {
+		this.density = density;
+		storeDensity(density);
 	}
 
 	setSingleKeyShortcuts(enabled: boolean) {

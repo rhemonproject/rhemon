@@ -111,8 +111,8 @@
 
 	.title {
 		field-sizing: content;
-		min-inline-size: 3rem;
-		max-inline-size: 22rem;
+		min-inline-size: var(--studio-title-min-width);
+		max-inline-size: var(--studio-title-max-width);
 		block-size: var(--studio-control-height);
 		padding-inline: var(--studio-gap-3);
 		border: 1px solid transparent;
@@ -129,7 +129,7 @@
 	}
 
 	.title:not([readonly]):focus {
-		border-color: var(--studio-accent);
+		border-color: var(--studio-interaction);
 		background-color: var(--studio-field);
 	}
 

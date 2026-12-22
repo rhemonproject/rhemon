@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import type { StudioTheme } from '../../session/studio-session.svelte.ts';
+	import type { StudioDensity, StudioTheme } from '../../session/studio-session.svelte.ts';
 	import type { GuideAxis } from './guides.ts';
 	import { formatRulerValue, listRulerTicks, type RulerProjection } from './ruler-scale.ts';
 
@@ -14,6 +14,7 @@
 		projection: Omit<RulerProjection, 'length'>;
 		range: Range | undefined;
 		theme: StudioTheme;
+		density: StudioDensity;
 		onguidestart: (event: PointerEvent) => void;
 	}
 
@@ -24,8 +25,9 @@
 		minor: string;
 		label: string;
 		band: string;
-		accent: string;
-		accentLabel: string;
+		guide: string;
+		guideLabel: string;
+		guideHalo: string;
 	}
 
 	interface Label {
@@ -38,8 +40,9 @@
 	const MINOR_TICK = 3;
 	const LABEL_INSET = 7;
 	const LABEL_GAP = 6;
+	const HALO_WIDTH = 3;
 
-	let { axis, projection, range, theme, onguidestart }: Props = $props();
+	let { axis, projection, range, theme, density, onguidestart }: Props = $props();
 
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let width = $state(0);
@@ -55,8 +58,9 @@
 			minor: read('--studio-text-disabled'),
 			label: read('--studio-text-subtle'),
 			band: read('--studio-hover'),
-			accent: read('--studio-accent'),
-			accentLabel: read('--studio-accent-text')
+			guide: read('--studio-guide'),
+			guideLabel: read('--studio-guide-text'),
+			guideHalo: read('--studio-guide-halo')
 		};
 	}
 
@@ -159,9 +163,13 @@
 			context.beginPath();
 			segment(origin + range.start * scale, 0, thickness);
 			segment(origin + range.end * scale, 0, thickness);
-			context.strokeStyle = palette.accent;
+			context.lineWidth = HALO_WIDTH;
+			context.strokeStyle = palette.guideHalo;
 			context.stroke();
-			context.fillStyle = palette.accentLabel;
+			context.lineWidth = 1;
+			context.strokeStyle = palette.guide;
+			context.stroke();
+			context.fillStyle = palette.guideLabel;
 			for (const label of edgeLabels) fillText(label);
 		}
 
@@ -175,6 +183,7 @@
 
 	$effect(() => {
 		void theme;
+		void density;
 		if (canvas && width > 0 && height > 0) draw(canvas);
 	});
 </script>
@@ -199,7 +208,7 @@
 		min-inline-size: 0;
 		min-block-size: 0;
 		overflow: hidden;
-		font-size: var(--studio-font-size-xs);
+		font-size: var(--studio-font-size-sm);
 	}
 
 	.horizontal {

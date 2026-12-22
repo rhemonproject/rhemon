@@ -162,8 +162,8 @@
 		border-radius: var(--studio-radius);
 		background-color: var(--studio-field);
 		transition:
-			background-color var(--studio-duration) linear,
-			box-shadow var(--studio-duration) linear;
+			background-color var(--studio-duration) var(--studio-easing),
+			box-shadow var(--studio-duration) var(--studio-easing);
 	}
 
 	.color-field:hover:not(.disabled) {
@@ -172,7 +172,7 @@
 
 	.color-field:focus-within {
 		background-color: var(--studio-field);
-		box-shadow: inset 0 0 0 1px var(--studio-accent);
+		box-shadow: inset 0 0 0 1px var(--studio-interaction);
 	}
 
 	.invalid,
@@ -205,7 +205,7 @@
 	}
 
 	.swatch:has(input:focus-visible) {
-		outline: var(--border-width-thick) solid var(--studio-accent);
+		outline: var(--border-width-thick) solid var(--studio-interaction);
 		outline-offset: 1px;
 	}
 

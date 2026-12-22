@@ -33,11 +33,11 @@
 
 	progress::-webkit-progress-value {
 		border-radius: var(--radius-full);
-		background-color: var(--studio-accent);
+		background-color: var(--studio-interaction);
 	}
 
 	progress::-moz-progress-bar {
 		border-radius: var(--radius-full);
-		background-color: var(--studio-accent);
+		background-color: var(--studio-interaction);
 	}
 </style>

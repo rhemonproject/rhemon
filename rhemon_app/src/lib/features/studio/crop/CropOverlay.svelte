@@ -203,7 +203,7 @@
 		--thirds-line: oklch(100% 0 0 / 0.7);
 
 		overflow: hidden;
-		box-shadow: 0 0 0 1px var(--studio-accent);
+		box-shadow: 0 0 0 1px var(--studio-interaction);
 		cursor: move;
 		pointer-events: auto;
 		touch-action: none;
@@ -221,9 +221,9 @@
 	}
 
 	.handle {
-		border: 1px solid var(--studio-accent);
+		border: 1px solid var(--studio-interaction);
 		border-radius: 1px;
-		background-color: #ffffff;
+		background-color: var(--studio-handle-fill);
 		pointer-events: auto;
 		touch-action: none;
 	}

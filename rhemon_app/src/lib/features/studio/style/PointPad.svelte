@@ -80,9 +80,9 @@
 		position: absolute;
 		inline-size: var(--studio-icon-size-xs);
 		block-size: var(--studio-icon-size-xs);
-		border: var(--studio-indicator-width) solid var(--studio-on-accent);
+		border: var(--studio-indicator-width) solid var(--studio-on-interaction);
 		border-radius: 50%;
-		background-color: var(--studio-accent);
+		background-color: var(--studio-interaction);
 		box-shadow: 0 0 0 1px color-mix(in oklab, var(--studio-app) 60%, transparent);
 		translate: -50% -50%;
 		pointer-events: none;

@@ -250,7 +250,7 @@
 
 	.link-field {
 		flex: 1;
-		inline-size: 16rem;
+		inline-size: var(--studio-popover-width-sm);
 		min-inline-size: 0;
 		block-size: var(--studio-control-height);
 		padding-inline: var(--studio-gap-3);
@@ -264,7 +264,7 @@
 	}
 
 	.link-field:focus {
-		box-shadow: inset 0 0 0 1px var(--studio-accent);
+		box-shadow: inset 0 0 0 1px var(--studio-interaction);
 	}
 
 	.link-field.invalid {

@@ -41,6 +41,6 @@
 	}
 
 	.content :global(a:not([class])) {
-		color: var(--studio-accent-text);
+		color: var(--studio-interaction-text);
 	}
 </style>

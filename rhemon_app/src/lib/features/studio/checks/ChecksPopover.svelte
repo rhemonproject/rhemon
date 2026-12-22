@@ -121,7 +121,7 @@
 		z-index: var(--studio-layer-menu);
 		display: flex;
 		flex-direction: column;
-		inline-size: 20rem;
+		inline-size: var(--studio-popover-width);
 		max-block-size: min(24rem, calc(100vh - 6rem));
 		border-radius: var(--studio-radius-lg);
 		background-color: var(--studio-raised);

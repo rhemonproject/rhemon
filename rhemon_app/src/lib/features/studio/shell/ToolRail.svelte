@@ -97,8 +97,8 @@
 	}
 
 	.tool-rail :global(.icon-button) {
-		inline-size: 2rem;
-		block-size: 2rem;
+		inline-size: var(--studio-tool-size);
+		block-size: var(--studio-tool-size);
 	}
 
 	.separator {

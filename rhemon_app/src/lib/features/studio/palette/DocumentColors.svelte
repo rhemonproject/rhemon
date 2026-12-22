@@ -250,7 +250,7 @@
 	}
 
 	.swatch[aria-pressed='true'] {
-		outline: var(--studio-indicator-width) solid var(--studio-accent);
+		outline: var(--studio-indicator-width) solid var(--studio-interaction);
 		outline-offset: 1px;
 	}
 

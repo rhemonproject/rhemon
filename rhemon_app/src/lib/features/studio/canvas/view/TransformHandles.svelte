@@ -61,8 +61,8 @@
 
 <style>
 	.handle {
-		fill: #ffffff;
-		stroke: var(--studio-accent);
+		fill: var(--studio-handle-fill);
+		stroke: var(--studio-interaction);
 		stroke-width: 1;
 		pointer-events: all;
 	}
@@ -72,7 +72,7 @@
 	}
 
 	.rotation-stem {
-		stroke: var(--studio-accent);
+		stroke: var(--studio-interaction);
 		stroke-width: 1;
 	}
 </style>

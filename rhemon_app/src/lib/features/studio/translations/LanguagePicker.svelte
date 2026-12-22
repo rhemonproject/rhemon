@@ -165,7 +165,7 @@
 	}
 
 	input:focus {
-		box-shadow: inset 0 0 0 1px var(--studio-field-focus, var(--studio-accent));
+		box-shadow: inset 0 0 0 1px var(--studio-field-focus, var(--studio-interaction));
 	}
 
 	input::placeholder {

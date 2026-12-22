@@ -69,8 +69,8 @@
 		padding: var(--studio-gap-3) var(--studio-gap-4);
 		border-radius: var(--studio-radius);
 		background-color: var(--studio-field);
-		box-shadow: inset 0 0 0 1px var(--studio-accent);
-		caret-color: var(--studio-accent);
+		box-shadow: inset 0 0 0 1px var(--studio-interaction);
+		caret-color: var(--studio-interaction);
 		color: var(--studio-text);
 		line-height: var(--line-height-snug);
 		outline: none;
@@ -81,6 +81,6 @@
 	}
 
 	.caption :global(a) {
-		color: var(--studio-accent-text);
+		color: var(--studio-interaction-text);
 	}
 </style>

@@ -175,10 +175,10 @@
 
 	.selected {
 		z-index: 1;
-		box-shadow: 0 0 0 1px var(--studio-accent);
+		box-shadow: 0 0 0 1px var(--studio-interaction);
 	}
 
 	.stop:focus-visible {
-		box-shadow: 0 0 0 var(--studio-indicator-width) var(--studio-accent);
+		box-shadow: 0 0 0 var(--studio-indicator-width) var(--studio-interaction);
 	}
 </style>

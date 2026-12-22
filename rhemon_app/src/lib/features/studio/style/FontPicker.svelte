@@ -62,7 +62,7 @@
 	}
 
 	.font[aria-checked='true'] {
-		border-color: var(--studio-accent);
+		border-color: var(--studio-interaction);
 		color: var(--studio-text);
 	}
 
@@ -72,6 +72,6 @@
 	}
 
 	.name {
-		font-size: var(--studio-font-size-xs);
+		font-size: var(--studio-font-size-sm);
 	}
 </style>

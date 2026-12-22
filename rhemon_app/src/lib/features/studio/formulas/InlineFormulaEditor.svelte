@@ -110,7 +110,7 @@
 	.inline-formula-editor {
 		position: fixed;
 		inset: auto;
-		inline-size: 20rem;
+		inline-size: var(--studio-popover-width);
 		max-inline-size: calc(100vw - 2 * var(--studio-gap-4));
 		margin: 0;
 		padding: var(--studio-gap-4);
@@ -144,7 +144,7 @@
 	}
 
 	.description:focus {
-		box-shadow: inset 0 0 0 1px var(--studio-accent);
+		box-shadow: inset 0 0 0 1px var(--studio-interaction);
 	}
 
 	.description::placeholder {

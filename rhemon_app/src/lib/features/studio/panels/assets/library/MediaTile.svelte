@@ -87,7 +87,7 @@
 	}
 
 	.open:focus-visible {
-		outline: 1px solid var(--studio-accent);
+		outline: 1px solid var(--studio-interaction);
 		outline-offset: -1px;
 	}
 

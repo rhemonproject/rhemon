@@ -550,7 +550,7 @@
 
 	input:focus {
 		background-color: var(--studio-panel);
-		box-shadow: inset 0 0 0 2px var(--studio-accent);
+		box-shadow: inset 0 0 0 2px var(--studio-interaction);
 	}
 
 	[role='status'] {

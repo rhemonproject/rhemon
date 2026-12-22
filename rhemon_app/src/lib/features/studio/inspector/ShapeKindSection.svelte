@@ -72,6 +72,6 @@
 
 	.shape[aria-checked='true'] {
 		background-color: var(--studio-pressed);
-		color: var(--studio-accent-text);
+		color: var(--studio-interaction-text);
 	}
 </style>

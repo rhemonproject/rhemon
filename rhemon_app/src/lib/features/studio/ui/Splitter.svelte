@@ -90,13 +90,13 @@
 		inline-size: 2px;
 		background-color: transparent;
 		content: '';
-		transition: background-color var(--studio-duration) linear;
+		transition: background-color var(--studio-duration) var(--studio-easing);
 	}
 
 	.splitter:hover::after,
 	.splitter:focus-visible::after,
 	.dragging::after {
-		background-color: var(--studio-accent);
+		background-color: var(--studio-interaction);
 	}
 
 	.splitter:focus-visible {

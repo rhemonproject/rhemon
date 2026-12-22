@@ -182,7 +182,7 @@
 
 <style>
 	.original {
-		color: var(--studio-accent-text);
+		color: var(--studio-interaction-text);
 	}
 
 	.note {
