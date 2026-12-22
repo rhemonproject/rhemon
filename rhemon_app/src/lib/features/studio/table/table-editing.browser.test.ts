@@ -72,7 +72,10 @@ function findCell(row: number, column: number): HTMLElement {
 
 async function insertTable() {
 	session.panels.leftTab = 'insert';
-	await page.getByRole('button', { name: /^Table/ }).click();
+	await page
+		.getByRole('tabpanel', { name: 'Insert' })
+		.getByRole('button', { name: /^Table/ })
+		.click();
 	await expect.element(page.getByRole('textbox', { name: 'Cell text' })).toHaveFocus();
 }
 

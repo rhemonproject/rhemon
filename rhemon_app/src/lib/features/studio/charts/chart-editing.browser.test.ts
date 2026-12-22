@@ -49,7 +49,10 @@ async function openShell() {
 
 async function insertChart() {
 	session.panels.leftTab = 'insert';
-	await page.getByRole('button', { name: 'Chart', exact: true }).click();
+	await page
+		.getByRole('tabpanel', { name: 'Insert' })
+		.getByRole('button', { name: 'Chart', exact: true })
+		.click();
 }
 
 function readChartNode() {

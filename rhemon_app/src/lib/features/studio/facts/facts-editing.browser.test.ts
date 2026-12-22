@@ -125,7 +125,10 @@ describe('key facts in Studio', () => {
 	it('are inserted from the library and edited entry by entry with the keyboard', async () => {
 		await openStudio({ kind: 'new', id: 'new-1' });
 		session.panels.leftTab = 'insert';
-		await page.getByRole('button', { name: 'Key facts', exact: true }).click();
+		await page
+			.getByRole('tabpanel', { name: 'Insert' })
+			.getByRole('button', { name: 'Key facts', exact: true })
+			.click();
 		await expect.element(page.getByRole('textbox', { name: 'Label' })).toHaveFocus();
 
 		await userEvent.keyboard('Born{Enter}');
@@ -164,7 +167,10 @@ describe('key facts in Studio', () => {
 	it('cite a new source from an entry', async () => {
 		await openStudio({ kind: 'new', id: 'new-1' });
 		session.panels.leftTab = 'insert';
-		await page.getByRole('button', { name: 'Key facts', exact: true }).click();
+		await page
+			.getByRole('tabpanel', { name: 'Insert' })
+			.getByRole('button', { name: 'Key facts', exact: true })
+			.click();
 		await expect.element(page.getByRole('textbox', { name: 'Label' })).toHaveFocus();
 		await userEvent.keyboard('Born');
 		await page.getByRole('button', { name: /^Cite source/ }).click();

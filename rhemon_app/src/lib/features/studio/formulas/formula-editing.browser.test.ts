@@ -79,7 +79,11 @@ afterEach(async () => {
 describe('formula block', () => {
 	it('is inserted from the library, written with the building blocks and described', async () => {
 		session.panels.leftTab = 'insert';
-		await page.getByRole('button', { name: 'Formula', exact: false }).first().click();
+		await page
+			.getByRole('tabpanel', { name: 'Insert' })
+			.getByRole('button', { name: 'Formula', exact: false })
+			.first()
+			.click();
 		await expect.element(source).toHaveFocus();
 		await expect
 			.element(page.getByRole('status').filter({ hasText: 'Type LaTeX' }), RENDERING)

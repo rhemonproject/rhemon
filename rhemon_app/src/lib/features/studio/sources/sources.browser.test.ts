@@ -114,7 +114,10 @@ describe('sources in Studio', () => {
 
 	it('cites in a table cell, shows where and removes the source with its citations', async () => {
 		session.panels.leftTab = 'insert';
-		await page.getByRole('button', { name: /^Table/ }).click();
+		await page
+			.getByRole('tabpanel', { name: 'Insert' })
+			.getByRole('button', { name: /^Table/ })
+			.click();
 		const cell = page.getByRole('textbox', { name: 'Cell text' });
 		await expect.element(cell).toHaveFocus();
 		await userEvent.keyboard('Quartz');
