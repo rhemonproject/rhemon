@@ -8,9 +8,10 @@
 
 	interface Props {
 		ids: readonly NodeId[];
+		variant?: 'panel' | 'toolbar';
 	}
 
-	let { ids }: Props = $props();
+	let { ids, variant = 'panel' }: Props = $props();
 
 	const session = getStudioSession();
 	const { editor } = session;
@@ -24,6 +25,7 @@
 <PaintSection
 	title={m.studio_inspector_fill()}
 	{paints}
+	{variant}
 	disabled={reason !== undefined}
 	{reason}
 	onpreview={(fills: Map<NodeId, string>) => previewShapeFills(editor, fills)}

@@ -28,9 +28,10 @@
 
 	interface Props {
 		id: NodeId;
+		variant?: 'panel' | 'toolbar';
 	}
 
-	let { id }: Props = $props();
+	let { id, variant = 'panel' }: Props = $props();
 
 	const session = getStudioSession();
 	const { editor } = session;
@@ -83,52 +84,64 @@
 	}
 </script>
 
-<PanelSection title={m.studio_artboard_layout()}>
+{#snippet modeField(iconOnly: boolean)}
 	<Segmented
 		label={m.studio_group_layout()}
 		options={modeOptions}
 		value={state.mode === 'unknown' ? undefined : state.mode}
+		{iconOnly}
 		disabled={reason !== undefined}
 		{reason}
 		onchange={(mode: GroupLayoutMode) => changeGroupLayoutMode(editor, id, mode)}
 	/>
-	{#if state.auto}
-		<div class="pair">
-			<NumberField
-				label={m.studio_group_gap()}
-				prefix={m.studio_group_gap()}
-				value={state.auto.gap}
-				unit="px"
-				min={0}
-				max={AUTO_LAYOUT_SPACING_MAX}
+{/snippet}
+
+{#if variant === 'toolbar'}
+	<div class="toolbar-group" role="group" aria-label={m.studio_artboard_layout()}>
+		<span class="toolbar-label" aria-hidden="true">{m.studio_artboard_layout()}</span>
+		<div class="toolbar-segmented">{@render modeField(true)}</div>
+	</div>
+{:else}
+	<PanelSection title={m.studio_artboard_layout()}>
+		{@render modeField(false)}
+		{#if state.auto}
+			<div class="pair">
+				<NumberField
+					label={m.studio_group_gap()}
+					prefix={m.studio_group_gap()}
+					value={state.auto.gap}
+					unit="px"
+					min={0}
+					max={AUTO_LAYOUT_SPACING_MAX}
+					disabled={reason !== undefined}
+					{reason}
+					oncommit={(gap: number) => changeAutoLayout(editor, id, { gap })}
+				/>
+				<NumberField
+					label={m.studio_group_padding()}
+					prefix={m.studio_group_pad_prefix()}
+					value={state.auto.padding}
+					unit="px"
+					min={0}
+					max={AUTO_LAYOUT_SPACING_MAX}
+					disabled={reason !== undefined}
+					{reason}
+					oncommit={(padding: number) => changeAutoLayout(editor, id, { padding })}
+				/>
+			</div>
+			<Segmented
+				label={m.studio_group_alignment()}
+				options={ALIGNMENTS}
+				value={state.auto.align}
+				iconOnly
 				disabled={reason !== undefined}
 				{reason}
-				oncommit={(gap: number) => changeAutoLayout(editor, id, { gap })}
+				onchange={(align: AutoAlign) => changeAutoLayout(editor, id, { align })}
 			/>
-			<NumberField
-				label={m.studio_group_padding()}
-				prefix={m.studio_group_pad_prefix()}
-				value={state.auto.padding}
-				unit="px"
-				min={0}
-				max={AUTO_LAYOUT_SPACING_MAX}
-				disabled={reason !== undefined}
-				{reason}
-				oncommit={(padding: number) => changeAutoLayout(editor, id, { padding })}
-			/>
-		</div>
-		<Segmented
-			label={m.studio_group_alignment()}
-			options={ALIGNMENTS}
-			value={state.auto.align}
-			iconOnly
-			disabled={reason !== undefined}
-			{reason}
-			onchange={(align: AutoAlign) => changeAutoLayout(editor, id, { align })}
-		/>
-	{/if}
-	<p class="note">{note}</p>
-</PanelSection>
+		{/if}
+		<p class="note">{note}</p>
+	</PanelSection>
+{/if}
 
 <style>
 	.pair {

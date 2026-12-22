@@ -66,6 +66,7 @@
 	--studio-zoom-value-width: 2.75rem;
 	--studio-context-field-width: 6rem;
 	--studio-context-select-width: 8.5rem;
+	--studio-context-paint-width: 13rem;
 
 	--studio-dialog-width: 28rem;
 	--studio-dialog-width-md: 32rem;
@@ -262,6 +263,35 @@
 	overflow: hidden;
 	clip-path: inset(50%);
 	white-space: nowrap;
+}
+
+.studio :where(.toolbar-group) {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--studio-gap-3);
+}
+
+.studio :where(.toolbar-label) {
+	color: var(--studio-text-subtle);
+	font-size: var(--studio-font-size-sm);
+	white-space: nowrap;
+}
+
+.studio :where(.toolbar-field) {
+	inline-size: var(--studio-context-field-width);
+}
+
+.studio :where(.toolbar-select) {
+	inline-size: var(--studio-context-select-width);
+}
+
+.studio :where(.toolbar-paint) {
+	inline-size: var(--studio-context-paint-width);
+}
+
+.studio :where(.toolbar-segmented) {
+	flex: none;
 }
 
 .studio-tooltip {

@@ -12,8 +12,15 @@
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import ZoomIn from '@lucide/svelte/icons/zoom-in';
 	import ZoomOut from '@lucide/svelte/icons/zoom-out';
+	import { acceptsStyleGroup } from '#lib/features/documents/node-style.ts';
 	import type { Breakpoint } from '#lib/features/documents/types.ts';
+	import FillSection from '../inspector/FillSection.svelte';
+	import GroupLayoutSection from '../inspector/GroupLayoutSection.svelte';
+	import LayerOrderButtons from '../inspector/LayerOrderButtons.svelte';
+	import { resolveSelectionKind } from '../inspector/selection-kind.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
+	import BorderSection from '../style/BorderSection.svelte';
+	import TypographySection from '../style/TypographySection.svelte';
 	import IconButton from '../ui/IconButton.svelte';
 	import Segmented from '../ui/Segmented.svelte';
 	import CommandButton from './CommandButton.svelte';
@@ -27,6 +34,13 @@
 		{ value: 'medium', label: m.studio_breakpoint_medium(), icon: Tablet },
 		{ value: 'compact', label: m.studio_breakpoint_compact(), icon: Smartphone }
 	] as const satisfies readonly { value: Breakpoint; label: string; icon: typeof Monitor }[];
+
+	const ids = $derived(editor.selectedIds);
+	const nodes = $derived(ids.map((id) => editor.document.nodes[id]));
+	const kind = $derived(resolveSelectionKind(nodes));
+	const typography = $derived(
+		nodes.length > 0 && nodes.every((node) => acceptsStyleGroup(node, 'typography'))
+	);
 </script>
 
 <div class="context-bar" role="group" aria-label={m.studio_context_bar_label()}>
@@ -73,6 +87,20 @@
 			<CommandButton id="zoom-to-fit" icon={Maximize} />
 			<CommandButton id="zoom-in" icon={ZoomIn} />
 		</div>
+	{:else}
+		<LayerOrderButtons />
+		{#if kind === 'shape'}
+			<span class="divider" aria-hidden="true"></span>
+			<FillSection {ids} variant="toolbar" />
+			<span class="divider" aria-hidden="true"></span>
+			<BorderSection {ids} variant="toolbar" />
+		{:else if kind === 'group' && ids.length === 1}
+			<span class="divider" aria-hidden="true"></span>
+			<GroupLayoutSection id={ids[0]} variant="toolbar" />
+		{:else if typography}
+			<span class="divider" aria-hidden="true"></span>
+			<TypographySection {ids} variant="toolbar" />
+		{/if}
 	{/if}
 </div>
 

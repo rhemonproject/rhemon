@@ -29,6 +29,7 @@
 
 	interface Props {
 		ids: readonly NodeId[];
+		variant?: 'panel' | 'toolbar';
 	}
 
 	type NumberProperty = 'size' | 'lineHeight' | 'letterSpacing' | 'paragraphSpacing';
@@ -47,7 +48,7 @@
 		{ value: 'justify', label: m.studio_typography_align_justify(), icon: TextAlignJustify }
 	] as const;
 
-	let { ids }: Props = $props();
+	let { ids, variant = 'panel' }: Props = $props();
 
 	const { editor } = getStudioSession();
 	const writer = createStyleWriter(editor, () => ids);
@@ -121,91 +122,34 @@
 	}
 </script>
 
-<StyleSection
-	title={m.studio_style_typography()}
-	modified={typographies.some((typography) => typography !== undefined)}
-	onreset={() => writer.commit('typography', patch(CLEARED_TYPOGRAPHY))}
->
-	<FontPicker
-		value={effectiveFont}
-		onchange={(value: FontFamily) => commit('font', { font: value })}
+{#snippet sizeField()}
+	<NumberField
+		label={m.studio_typography_size()}
+		icon={ALargeSmall}
+		value={size.value}
+		base={defaultSize}
+		mixed={size.mixed}
+		placeholder={defaultSize?.toString()}
+		unit="px"
+		precision={1}
+		{...STYLE_LIMITS.fontSize}
+		onpreview={(value: number) => preview({ size: value })}
+		oncancel={() => writer.cancel()}
+		oncommit={(value: number) => commit('size', { size: value })}
 	/>
-	<FieldRow label={m.studio_typography_size()}>
-		<NumberField
-			label={m.studio_typography_size()}
-			icon={ALargeSmall}
-			value={size.value}
-			base={defaultSize}
-			mixed={size.mixed}
-			placeholder={defaultSize?.toString()}
-			unit="px"
-			precision={1}
-			{...STYLE_LIMITS.fontSize}
-			onpreview={(value: number) => preview({ size: value })}
-			oncancel={() => writer.cancel()}
-			oncommit={(value: number) => commit('size', { size: value })}
-		/>
-	</FieldRow>
-	<FieldRow label={m.studio_typography_weight()}>
-		<SelectField
-			label={m.studio_typography_weight()}
-			hiddenLabel
-			options={weightOptions}
-			value={weightValue}
-			onchange={changeWeight}
-		/>
-	</FieldRow>
-	<FieldRow label={m.studio_typography_line_height()}>
-		<NumberField
-			label={m.studio_typography_line_height()}
-			icon={AlignVerticalSpaceAround}
-			value={lineHeight.value}
-			base={defaultLineHeight}
-			mixed={lineHeight.mixed}
-			placeholder={defaultLineHeight?.toString()}
-			step={LINE_HEIGHT_STEP}
-			largeStep={LINE_HEIGHT_LARGE_STEP}
-			precision={2}
-			{...STYLE_LIMITS.lineHeight}
-			onpreview={(value: number) => preview({ lineHeight: value })}
-			oncancel={() => writer.cancel()}
-			oncommit={(value: number) => commit('line-height', { lineHeight: value })}
-		/>
-	</FieldRow>
-	<FieldRow label={m.studio_typography_letter_spacing()}>
-		<NumberField
-			label={m.studio_typography_letter_spacing()}
-			icon={MoveHorizontal}
-			value={letterSpacing.value === undefined ? undefined : letterSpacing.value * PERCENT}
-			base={0}
-			mixed={letterSpacing.mixed}
-			placeholder="0"
-			unit="%"
-			precision={1}
-			min={STYLE_LIMITS.letterSpacing.min * PERCENT}
-			max={STYLE_LIMITS.letterSpacing.max * PERCENT}
-			onpreview={(value: number) => preview({ letterSpacing: value / PERCENT })}
-			oncancel={() => writer.cancel()}
-			oncommit={(value: number) => commit('letter-spacing', { letterSpacing: value / PERCENT })}
-		/>
-	</FieldRow>
-	{#if hasParagraphs}
-		<FieldRow label={m.studio_typography_paragraphs()}>
-			<NumberField
-				label={m.studio_typography_paragraph_spacing()}
-				icon={BetweenHorizontalStart}
-				value={paragraphSpacing.value}
-				base={PARAGRAPH_SPACING}
-				mixed={paragraphSpacing.mixed}
-				placeholder={PARAGRAPH_SPACING.toString()}
-				unit="px"
-				{...STYLE_LIMITS.paragraphSpacing}
-				onpreview={(value: number) => preview({ paragraphSpacing: value })}
-				oncancel={() => writer.cancel()}
-				oncommit={(value: number) => commit('paragraph-spacing', { paragraphSpacing: value })}
-			/>
-		</FieldRow>
-	{/if}
+{/snippet}
+
+{#snippet weightField()}
+	<SelectField
+		label={m.studio_typography_weight()}
+		hiddenLabel
+		options={weightOptions}
+		value={weightValue}
+		onchange={changeWeight}
+	/>
+{/snippet}
+
+{#snippet alignmentField()}
 	<Segmented
 		label={m.studio_typography_alignment()}
 		options={ALIGNMENTS}
@@ -213,20 +157,98 @@
 		iconOnly
 		onchange={(value: TextAlign) => commit('align', { align: value })}
 	/>
-	<StyleProperty
-		title={m.studio_typography_color()}
-		present={typographies.some((typography) => typography?.color !== undefined)}
-		onadd={() => commit('color', { color: INITIAL_TEXT_COLOR })}
-		onremove={() => commit('color', { color: undefined })}
+{/snippet}
+
+{#if variant === 'toolbar'}
+	<div class="toolbar-group" role="group" aria-label={m.studio_style_typography()}>
+		<div class="toolbar-field">{@render sizeField()}</div>
+		<div class="toolbar-select">{@render weightField()}</div>
+		<div class="toolbar-segmented">{@render alignmentField()}</div>
+	</div>
+{:else}
+	<StyleSection
+		title={m.studio_style_typography()}
+		modified={typographies.some((typography) => typography !== undefined)}
+		onreset={() => writer.commit('typography', patch(CLEARED_TYPOGRAPHY))}
 	>
-		<PaintFields
-			label={m.studio_typography_color()}
-			paints={colors}
-			initial={INITIAL_TEXT_COLOR}
-			onpreview={(paints: Map<NodeId, string>) => writer.preview('typography', applyColors(paints))}
-			oncancel={() => writer.cancel()}
-			oncommit={(paints: Map<NodeId, string>) =>
-				writer.commit('typography', applyColors(paints), 'color')}
+		<FontPicker
+			value={effectiveFont}
+			onchange={(value: FontFamily) => commit('font', { font: value })}
 		/>
-	</StyleProperty>
-</StyleSection>
+		<FieldRow label={m.studio_typography_size()}>
+			{@render sizeField()}
+		</FieldRow>
+		<FieldRow label={m.studio_typography_weight()}>
+			{@render weightField()}
+		</FieldRow>
+		<FieldRow label={m.studio_typography_line_height()}>
+			<NumberField
+				label={m.studio_typography_line_height()}
+				icon={AlignVerticalSpaceAround}
+				value={lineHeight.value}
+				base={defaultLineHeight}
+				mixed={lineHeight.mixed}
+				placeholder={defaultLineHeight?.toString()}
+				step={LINE_HEIGHT_STEP}
+				largeStep={LINE_HEIGHT_LARGE_STEP}
+				precision={2}
+				{...STYLE_LIMITS.lineHeight}
+				onpreview={(value: number) => preview({ lineHeight: value })}
+				oncancel={() => writer.cancel()}
+				oncommit={(value: number) => commit('line-height', { lineHeight: value })}
+			/>
+		</FieldRow>
+		<FieldRow label={m.studio_typography_letter_spacing()}>
+			<NumberField
+				label={m.studio_typography_letter_spacing()}
+				icon={MoveHorizontal}
+				value={letterSpacing.value === undefined ? undefined : letterSpacing.value * PERCENT}
+				base={0}
+				mixed={letterSpacing.mixed}
+				placeholder="0"
+				unit="%"
+				precision={1}
+				min={STYLE_LIMITS.letterSpacing.min * PERCENT}
+				max={STYLE_LIMITS.letterSpacing.max * PERCENT}
+				onpreview={(value: number) => preview({ letterSpacing: value / PERCENT })}
+				oncancel={() => writer.cancel()}
+				oncommit={(value: number) => commit('letter-spacing', { letterSpacing: value / PERCENT })}
+			/>
+		</FieldRow>
+		{#if hasParagraphs}
+			<FieldRow label={m.studio_typography_paragraphs()}>
+				<NumberField
+					label={m.studio_typography_paragraph_spacing()}
+					icon={BetweenHorizontalStart}
+					value={paragraphSpacing.value}
+					base={PARAGRAPH_SPACING}
+					mixed={paragraphSpacing.mixed}
+					placeholder={PARAGRAPH_SPACING.toString()}
+					unit="px"
+					{...STYLE_LIMITS.paragraphSpacing}
+					onpreview={(value: number) => preview({ paragraphSpacing: value })}
+					oncancel={() => writer.cancel()}
+					oncommit={(value: number) => commit('paragraph-spacing', { paragraphSpacing: value })}
+				/>
+			</FieldRow>
+		{/if}
+		{@render alignmentField()}
+		<StyleProperty
+			title={m.studio_typography_color()}
+			present={typographies.some((typography) => typography?.color !== undefined)}
+			onadd={() => commit('color', { color: INITIAL_TEXT_COLOR })}
+			onremove={() => commit('color', { color: undefined })}
+		>
+			<PaintFields
+				label={m.studio_typography_color()}
+				paints={colors}
+				initial={INITIAL_TEXT_COLOR}
+				onpreview={(paints: Map<NodeId, string>) =>
+					writer.preview('typography', applyColors(paints))}
+				oncancel={() => writer.cancel()}
+				oncommit={(paints: Map<NodeId, string>) =>
+					writer.commit('typography', applyColors(paints), 'color')}
+			/>
+		</StyleProperty>
+	</StyleSection>
+{/if}

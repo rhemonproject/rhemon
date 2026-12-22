@@ -16,6 +16,7 @@
 
 	interface Props {
 		ids: readonly NodeId[];
+		variant?: 'panel' | 'toolbar';
 	}
 
 	const DEFAULT_BORDER: Border = { color: DEFAULT_INK, width: 2 };
@@ -26,7 +27,7 @@
 		{ value: 'dotted', label: m.studio_border_dotted() }
 	];
 
-	let { ids }: Props = $props();
+	let { ids, variant = 'panel' }: Props = $props();
 
 	const { editor } = getStudioSession();
 	const writer = createStyleWriter(editor, () => ids);
@@ -51,46 +52,66 @@
 	}
 </script>
 
-<PanelSection title={m.studio_style_border()}>
-	{#snippet actions()}
-		<StyleToggle
-			title={m.studio_style_border()}
-			{present}
-			onadd={() => writer.commit('border', () => DEFAULT_BORDER)}
-			onremove={() => writer.commit('border', () => undefined)}
-		/>
-	{/snippet}
-	{#if present}
-		<PaintFields
-			label={m.studio_style_border()}
-			paints={colors}
-			initial={DEFAULT_BORDER.color}
-			onpreview={(paints: Map<NodeId, string>) => writer.preview('border', applyColors(paints))}
-			oncancel={() => writer.cancel()}
-			oncommit={(paints: Map<NodeId, string>) =>
-				writer.commit('border', applyColors(paints), 'color')}
-		/>
-		<FieldRow label={m.studio_border_width()}>
-			<NumberField
-				label={m.studio_border_width()}
-				prefix="W"
-				value={width.value}
-				base={DEFAULT_BORDER.width}
-				mixed={width.mixed}
-				unit="px"
-				precision={1}
-				min={MIN_WIDTH}
-				max={STYLE_LIMITS.borderWidth.max}
-				onpreview={(value: number) => writer.preview('border', patch({ width: value }))}
-				oncancel={() => writer.cancel()}
-				oncommit={(value: number) => writer.commit('border', patch({ width: value }), 'width')}
+{#snippet toggle()}
+	<StyleToggle
+		title={m.studio_style_border()}
+		{present}
+		onadd={() => writer.commit('border', () => DEFAULT_BORDER)}
+		onremove={() => writer.commit('border', () => undefined)}
+	/>
+{/snippet}
+
+{#snippet colorFields()}
+	<PaintFields
+		label={m.studio_style_border()}
+		paints={colors}
+		initial={DEFAULT_BORDER.color}
+		onpreview={(paints: Map<NodeId, string>) => writer.preview('border', applyColors(paints))}
+		oncancel={() => writer.cancel()}
+		oncommit={(paints: Map<NodeId, string>) =>
+			writer.commit('border', applyColors(paints), 'color')}
+	/>
+{/snippet}
+
+{#snippet widthField()}
+	<NumberField
+		label={m.studio_border_width()}
+		prefix="W"
+		value={width.value}
+		base={DEFAULT_BORDER.width}
+		mixed={width.mixed}
+		unit="px"
+		precision={1}
+		min={MIN_WIDTH}
+		max={STYLE_LIMITS.borderWidth.max}
+		onpreview={(value: number) => writer.preview('border', patch({ width: value }))}
+		oncancel={() => writer.cancel()}
+		oncommit={(value: number) => writer.commit('border', patch({ width: value }), 'width')}
+	/>
+{/snippet}
+
+{#if variant === 'toolbar'}
+	<div class="toolbar-group" role="group" aria-label={m.studio_style_border()}>
+		<span class="toolbar-label" aria-hidden="true">{m.studio_style_border()}</span>
+		{#if present}
+			<div class="toolbar-paint">{@render colorFields()}</div>
+			<div class="toolbar-field">{@render widthField()}</div>
+		{/if}
+		{@render toggle()}
+	</div>
+{:else}
+	<PanelSection title={m.studio_style_border()} actions={toggle}>
+		{#if present}
+			{@render colorFields()}
+			<FieldRow label={m.studio_border_width()}>
+				{@render widthField()}
+			</FieldRow>
+			<Segmented
+				label={m.studio_border_line()}
+				options={LINES}
+				value={line.mixed ? undefined : (line.value ?? 'solid')}
+				onchange={changeLine}
 			/>
-		</FieldRow>
-		<Segmented
-			label={m.studio_border_line()}
-			options={LINES}
-			value={line.mixed ? undefined : (line.value ?? 'solid')}
-			onchange={changeLine}
-		/>
-	{/if}
-</PanelSection>
+		{/if}
+	</PanelSection>
+{/if}

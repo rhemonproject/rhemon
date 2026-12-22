@@ -19,7 +19,6 @@
 	import ColumnGridSection from './ColumnGridSection.svelte';
 	import GroupLayoutSection from './GroupLayoutSection.svelte';
 	import IssuesSection from './IssuesSection.svelte';
-	import LayerOrderButtons from './LayerOrderButtons.svelte';
 	import PathDesign from './PathDesign.svelte';
 	import ResponsiveSection from './ResponsiveSection.svelte';
 	import { resolveSelectionKind } from './selection-kind.ts';
@@ -55,11 +54,7 @@
 		/>
 	{/if}
 {:else}
-	<SelectionHeader {nodes} document={editor.document}>
-		{#snippet actions()}
-			<LayerOrderButtons />
-		{/snippet}
-	</SelectionHeader>
+	<SelectionHeader {nodes} document={editor.document} />
 	<StylePresetSection />
 	{#if kind === 'connector'}
 		{#if ids.length === 1}

@@ -106,7 +106,10 @@ describe('typography', () => {
 		await userEvent.keyboard('{ArrowRight}{ArrowRight}');
 		expect(readStyle(title)).toEqual({ typography: { font: 'serif' } });
 
-		await page.getByRole('textbox', { name: 'Size', exact: true }).fill('80');
+		await page
+			.getByRole('complementary', { name: 'Inspector' })
+			.getByRole('textbox', { name: 'Size', exact: true })
+			.fill('80');
 		await userEvent.keyboard('{Enter}');
 		expect(readStyle(title)).toEqual({ typography: { font: 'serif', size: 80 } });
 

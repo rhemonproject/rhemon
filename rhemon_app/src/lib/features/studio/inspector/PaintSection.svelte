@@ -17,6 +17,7 @@
 		disabled?: boolean;
 		reason?: string;
 		children?: Snippet;
+		variant?: 'panel' | 'toolbar';
 		onpreview: (paints: Map<Key, string>) => void;
 		oncancel: () => void;
 		oncommit: (paints: Map<Key, string | undefined>) => void;
@@ -30,6 +31,7 @@
 		disabled = false,
 		reason,
 		children,
+		variant = 'panel',
 		onpreview,
 		oncancel,
 		oncommit
@@ -55,18 +57,33 @@
 	/>
 {/snippet}
 
-<PanelSection {title} actions={removable ? toggle : undefined}>
-	{#if !empty}
-		<PaintFields
-			label={title}
-			{paints}
-			{initial}
-			{disabled}
-			{reason}
-			{onpreview}
-			{oncancel}
-			{oncommit}
-		/>
-		{@render children?.()}
-	{/if}
-</PanelSection>
+{#snippet fields()}
+	<PaintFields
+		label={title}
+		{paints}
+		{initial}
+		{disabled}
+		{reason}
+		{onpreview}
+		{oncancel}
+		{oncommit}
+	/>
+{/snippet}
+
+{#if variant === 'toolbar'}
+	<div class="toolbar-group" role="group" aria-label={title}>
+		<span class="toolbar-label" aria-hidden="true">{title}</span>
+		{#if empty}
+			{@render toggle()}
+		{:else}
+			<div class="toolbar-paint">{@render fields()}</div>
+		{/if}
+	</div>
+{:else}
+	<PanelSection {title} actions={removable ? toggle : undefined}>
+		{#if !empty}
+			{@render fields()}
+			{@render children?.()}
+		{/if}
+	</PanelSection>
+{/if}
