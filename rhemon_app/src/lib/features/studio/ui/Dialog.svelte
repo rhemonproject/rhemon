@@ -12,6 +12,7 @@
 		title: string;
 		element?: HTMLDialogElement;
 		width?: string;
+		placement?: 'center' | 'end';
 		locked?: boolean;
 		fixedActions?: boolean;
 		children: Snippet;
@@ -23,6 +24,7 @@
 		title,
 		element = $bindable(),
 		width = 'var(--studio-dialog-width)',
+		placement = 'center',
 		locked = false,
 		fixedActions = false,
 		children,
@@ -60,7 +62,7 @@
 
 <dialog
 	bind:this={element}
-	class={['dialog', { 'fixed-actions': fixedActions }]}
+	class={['dialog', { 'fixed-actions': fixedActions, sheet: placement === 'end' }]}
 	{@attach fixedActions ? keepAboveKeyboard : undefined}
 	style:--dialog-width={width}
 	aria-labelledby={titleId}
@@ -170,6 +172,35 @@
 	.fixed-actions[open] {
 		display: flex;
 		flex-direction: column;
+	}
+
+	.sheet {
+		inset-block: var(--visible-offset, 0px) auto;
+		inset-inline: auto 0;
+		inline-size: min(var(--dialog-width), 100vw);
+		block-size: var(--visible-height, 100dvh);
+		max-block-size: none;
+		margin: 0;
+		border-inline-start: 1px solid var(--studio-border);
+		border-radius: 0;
+		transition:
+			translate var(--studio-duration) var(--studio-easing),
+			opacity var(--studio-duration) var(--studio-easing);
+	}
+
+	@starting-style {
+		.sheet[open] {
+			translate: var(--studio-sheet-offset) 0;
+			opacity: 0;
+		}
+	}
+
+	.sheet::backdrop {
+		background-color: var(--studio-sheet-scrim);
+	}
+
+	.sheet > .scroll-region {
+		flex: 1 1 auto;
 	}
 
 	.fixed-actions > .header,

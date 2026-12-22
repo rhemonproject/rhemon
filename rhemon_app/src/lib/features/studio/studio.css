@@ -77,6 +77,8 @@
 	--studio-popover-width-sm: 16rem;
 	--studio-popover-width: 20rem;
 	--studio-sheet-width: 26rem;
+	--studio-sheet-offset: 1rem;
+	--studio-sheet-scrim: oklch(0% 0 0 / 0.12);
 
 	--studio-start-navigation-width: 13rem;
 	--studio-start-content-width: 64rem;

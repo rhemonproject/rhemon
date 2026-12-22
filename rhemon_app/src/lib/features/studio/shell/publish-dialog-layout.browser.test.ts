@@ -70,7 +70,11 @@ function createHost(className: string): HTMLElement {
 	return host;
 }
 
-async function openPublishDialog(target: StudioTarget, hostClass = HOSTS[0][1]) {
+async function openPublishDialog(
+	target: StudioTarget,
+	hostClass = HOSTS[0][1],
+	placement: 'center' | 'end' = 'center'
+) {
 	const services = {
 		api: server,
 		profileDocuments: server.profileDocuments,
@@ -92,7 +96,7 @@ async function openPublishDialog(target: StudioTarget, hostClass = HOSTS[0][1]) 
 			reloadAfterRedaction: () => undefined
 		});
 		setStudioSession(studioSession);
-		return PublishDialog(internals, {});
+		return PublishDialog(internals, { placement });
 	};
 	mounted = mount(DialogInStudio, { target: createHost(hostClass), context: new Map() });
 	studioSession?.renameTitle('Granite');
@@ -203,6 +207,20 @@ describe('the publish dialog', () => {
 
 		expectFixedParts();
 		expect(document.querySelector('dialog[open] .more')).toBeNull();
+	});
+
+	it('opens as a side sheet that leaves the canvas visible', async () => {
+		await page.viewport(1440, 900);
+		await openPublishDialog({ kind: 'article', article: ARTICLE }, 'studio', 'end');
+
+		const bounds = find('h2').closest('dialog')?.getBoundingClientRect();
+		expect(bounds?.top).toBeCloseTo(0, 0);
+		expect(bounds?.right).toBeCloseTo(innerWidth, 0);
+		expect(bounds?.height).toBeCloseTo(innerHeight, 0);
+		expect(bounds?.left).toBeGreaterThan(innerWidth / 2);
+		expectFixedParts();
+		const footer = find('footer').getBoundingClientRect();
+		expect(footer.bottom).toBeCloseTo(innerHeight, 0);
 	});
 
 	it('leads to the consent when it is missing', async () => {

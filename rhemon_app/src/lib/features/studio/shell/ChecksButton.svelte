@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import ChecksPopover from '../checks/ChecksPopover.svelte';
+	import { describeDiagnosticPlace } from '../checks/diagnostic-place.ts';
 	import {
 		countDiagnostics,
 		highestSeverity,
@@ -9,10 +10,9 @@
 		type Diagnostic
 	} from '../checks/diagnostics.ts';
 	import { NO_ISSUES_ICON, SEVERITY_ICONS } from '../checks/severity.ts';
-	import { resolveElement } from '../elements/registry.ts';
-	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
+	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import { tooltip } from '../ui/tooltip.ts';
-	import { showNode } from './show-node.ts';
+	import { showDiagnostic as revealDiagnostic } from './show-node.ts';
 
 	const session = getStudioSession();
 	const { editor } = session;
@@ -30,14 +30,7 @@
 	const Icon = $derived(severity ? SEVERITY_ICONS[severity] : NO_ISSUES_ICON);
 
 	function describe(diagnostic: Diagnostic): string {
-		const node =
-			diagnostic.nodeId === undefined ? undefined : editor.document.nodes[diagnostic.nodeId];
-		const subject = diagnostic.breakpoint
-			? m.studio_checks_subject_canvas()
-			: m.studio_checks_subject_sources();
-		const parts = [node ? resolveElement(node).label : subject];
-		if (diagnostic.breakpoint) parts.push(BREAKPOINT_LABELS[diagnostic.breakpoint]);
-		return parts.join(' · ');
+		return describeDiagnosticPlace(editor.document, diagnostic);
 	}
 
 	function open() {
@@ -53,9 +46,7 @@
 
 	function showDiagnostic(diagnostic: Diagnostic) {
 		close(false);
-		const { nodeId, breakpoint } = diagnostic;
-		if (breakpoint && breakpoint !== editor.breakpoint) session.setBreakpoint(breakpoint);
-		if (nodeId !== undefined) void showNode(session, nodeId);
+		revealDiagnostic(session, diagnostic);
 	}
 
 	function handleWindowPointerDown(event: PointerEvent) {

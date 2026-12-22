@@ -158,7 +158,7 @@
 		<OpenArticleDialog />
 	{/if}
 	{#if session.publishOpen}
-		<PublishDialog />
+		<PublishDialog placement="end" />
 	{/if}
 	{#if session.translationOpen && session.articleId !== undefined}
 		<CreateTranslationDialog articleId={session.articleId} />

@@ -3898,6 +3898,8 @@
 	"studio_publish_article_published": "„{title}“ ist veröffentlicht. Alle können den Artikel jetzt lesen, und die Versionsgeschichte zeigt deine Änderungen.",
 	"studio_publish_blocker_media_missing": "Ein Bild existiert nicht oder ist für dich nicht verfügbar.",
 	"studio_publish_blocker_media_private": "Ein Bild ist privat und wurde noch nicht freigegeben.",
+	"studio_publish_checks_clear": "Keine Probleme gefunden. Du kannst veröffentlichen.",
+	"studio_publish_checks_title": "Prüfungen",
 	"studio_publish_continue_editing": "Weiter bearbeiten",
 	"studio_publish_failed": "Es wurde nichts veröffentlicht. {message}",
 	"studio_publish_field_address": "Adresse",

@@ -5,13 +5,14 @@
 
 	interface Props extends Omit<HTMLButtonAttributes, 'class'> {
 		primary?: boolean;
+		publish?: boolean;
 		children: Snippet;
 	}
 
-	let { primary = false, type = 'button', children, ...rest }: Props = $props();
+	let { primary = false, publish = false, type = 'button', children, ...rest }: Props = $props();
 </script>
 
-<button {type} class={['action', { primary }]} {...rest}>{@render children()}</button>
+<button {type} class={['action', { primary, publish }]} {...rest}>{@render children()}</button>
 
 <style>
 	.action {
@@ -36,6 +37,16 @@
 
 	.action.primary:hover:not(:disabled) {
 		background-color: color-mix(in oklab, var(--studio-interaction) 90%, var(--studio-text));
+	}
+
+	.action.publish {
+		border-color: transparent;
+		background-color: var(--studio-action);
+		color: var(--studio-on-action);
+	}
+
+	.action.publish:hover:not(:disabled) {
+		background-color: var(--studio-action-hover);
 	}
 
 	.action:disabled {

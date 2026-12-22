@@ -3,6 +3,7 @@
 import { tick } from 'svelte';
 import type { NodeId } from '#lib/features/documents/types.ts';
 import { revealNodes } from '../canvas/view/framing.ts';
+import type { Diagnostic } from '../checks/diagnostics.ts';
 import type { StudioSession } from '../session/studio-session.svelte.ts';
 
 export async function showNode(session: StudioSession, nodeId: NodeId) {
@@ -24,4 +25,10 @@ export async function showNode(session: StudioSession, nodeId: NodeId) {
 		session.panels.leftOpen = true;
 		session.panels.leftTab = 'layers';
 	});
+}
+
+export function showDiagnostic(session: StudioSession, diagnostic: Diagnostic) {
+	const { nodeId, breakpoint } = diagnostic;
+	if (breakpoint && breakpoint !== session.editor.breakpoint) session.setBreakpoint(breakpoint);
+	if (nodeId !== undefined) void showNode(session, nodeId);
 }

@@ -134,6 +134,22 @@ describe('publishing a new article', () => {
 	});
 });
 
+describe('the checks summary', () => {
+	it('lists the checks above the form and shows the element', async () => {
+		const checks = page.getByRole('region', { name: /^Checks/ });
+		await expect.element(checks).toHaveAccessibleName('Checks 1 error');
+		await expect.element(checks.getByText(/The title is empty/)).toBeVisible();
+
+		await checks.getByRole('button', { name: 'Show' }).click();
+
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+		const session = studioSession;
+		await vi.waitFor(() => expect(session?.editor.selection.ids).toHaveLength(1));
+		const [selected] = session?.editor.selection.ids ?? [];
+		expect(session?.document.nodes[selected]?.type).toBe('heading');
+	});
+});
+
 describe('licence consent', () => {
 	const consentBox = page.getByRole('checkbox', { name: /I agree that my contribution/ });
 	const licence = { key: 'CC-BY-SA-4.0', termsVersion: '2026-12' };

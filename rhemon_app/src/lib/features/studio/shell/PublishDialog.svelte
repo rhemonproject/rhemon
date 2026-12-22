@@ -34,13 +34,21 @@
 	import { describeLanguage, listLanguageOptions } from '../drafts/languages.ts';
 	import { findSlugProblem, suggestSlug } from '../drafts/slug.ts';
 	import { listPublishBlockers } from '../media/publish-blockers.ts';
+	import { describeDiagnosticPlace } from '../checks/diagnostic-place.ts';
+	import {
+		countDiagnostics,
+		highestSeverity,
+		summarizeDiagnostics,
+		type Diagnostic
+	} from '../checks/diagnostics.ts';
+	import { NO_ISSUES_ICON, SEVERITY_ICONS, SEVERITY_LABELS } from '../checks/severity.ts';
 	import { describeArticleUrl } from '#lib/features/articles/article-reference.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
 	import Dialog from '../ui/Dialog.svelte';
 	import DialogField from '../ui/DialogField.svelte';
 	import SelectField from '../ui/SelectField.svelte';
-	import { showNode } from './show-node.ts';
+	import { showDiagnostic, showNode } from './show-node.ts';
 
 	type View =
 		| { kind: 'form' }
@@ -54,6 +62,12 @@
 	const SLUG_CODES = ['slug_taken', 'slug_required', 'invalid_slug'];
 	const MAX_SUMMARY_LENGTH = 500;
 	const CONSENT_TIMEOUT_MS = 10_000;
+
+	interface Props {
+		placement?: 'center' | 'end';
+	}
+
+	let { placement = 'center' }: Props = $props();
 
 	const session = getStudioSession();
 	const { editor, media, profile, sync } = session;
@@ -78,6 +92,12 @@
 		listPublishBlockers(editor.document, editor.tree.order, (id) => media.store.find(id))
 	);
 	const isNew = $derived(sync.target.kind === 'new');
+	const diagnostics = $derived(session.check(editor.store.committedDocument));
+	const diagnosticCounts = $derived(countDiagnostics(diagnostics));
+	const diagnosticSeverity = $derived(highestSeverity(diagnosticCounts));
+	const DiagnosticIcon = $derived(
+		diagnosticSeverity ? SEVERITY_ICONS[diagnosticSeverity] : NO_ISSUES_ICON
+	);
 	const consent = $derived(view.kind === 'unconfirmed' ? null : sync.licenceConsent);
 	const consentVariant = $derived<LicenceConsentVariant>(
 		sync.target.kind === 'profile'
@@ -255,6 +275,11 @@
 		void showNode(session, nodeId);
 	}
 
+	function showCheck(diagnostic: Diagnostic) {
+		dialog?.close();
+		showDiagnostic(session, diagnostic);
+	}
+
 	function close() {
 		session.publishOpen = false;
 		if (view.kind !== 'published') return;
@@ -279,6 +304,8 @@
 	title={view.kind === 'published' ? m.studio_status_published_label() : m.studio_command_publish()}
 	locked={busy}
 	fixedActions
+	{placement}
+	width={placement === 'end' ? 'var(--studio-sheet-width)' : undefined}
 	onclose={close}
 >
 	{#if view.kind === 'published'}
@@ -298,6 +325,39 @@
 			</p>
 		{/if}
 	{:else}
+		<section class={['checks', diagnosticSeverity ?? 'clear']} aria-labelledby="{formId}-checks">
+			<h3 id="{formId}-checks">
+				<DiagnosticIcon class="studio-icon" aria-hidden="true" />
+				<span>{m.studio_publish_checks_title()}</span>
+				<span class="checks-summary">{summarizeDiagnostics(diagnosticCounts)}</span>
+			</h3>
+			{#if diagnostics.length === 0}
+				<p class="checks-clear">{m.studio_publish_checks_clear()}</p>
+			{:else}
+				<ul>
+					{#each diagnostics as diagnostic (diagnostic.id)}
+						{@const Icon = SEVERITY_ICONS[diagnostic.severity]}
+						<li>
+							<Icon class={['studio-icon', 'severity', diagnostic.severity]} aria-hidden="true" />
+							<span class="check-text">
+								<span>
+									<span class="visually-hidden">{SEVERITY_LABELS[diagnostic.severity]}:</span>
+									{diagnostic.message}
+								</span>
+								<span class="check-place">
+									{describeDiagnosticPlace(editor.document, diagnostic)}
+								</span>
+							</span>
+							{#if diagnostic.nodeId !== undefined}
+								<ActionButton disabled={busy} onclick={() => showCheck(diagnostic)}>
+									{m.studio_action_show()}
+								</ActionButton>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
 		{#if view.kind === 'problems'}
 			<div role="alert" class="notice" tabindex="-1" data-result>
 				<p>{m.studio_publish_problems_intro()}</p>
@@ -486,14 +546,14 @@
 			</ActionButton>
 			{#if view.kind === 'outdated'}
 				{@const { headRevisionId } = view}
-				<ActionButton primary disabled={busy} onclick={() => void replaceRevision(headRevisionId)}>
+				<ActionButton publish disabled={busy} onclick={() => void replaceRevision(headRevisionId)}>
 					{m.studio_publish_replace()}
 				</ActionButton>
 			{:else}
 				<ActionButton
 					type="submit"
 					form={formId}
-					primary
+					publish
 					disabled={busy}
 					aria-describedby={publicationNoteId}
 				>
@@ -509,6 +569,74 @@
 </Dialog>
 
 <style>
+	.checks {
+		display: grid;
+		gap: var(--studio-gap-3);
+		padding-block-end: var(--studio-gap-5);
+		border-block-end: 1px solid var(--studio-border);
+	}
+
+	.checks h3 {
+		display: flex;
+		align-items: center;
+		gap: var(--studio-gap-3);
+		margin: 0;
+		font-size: var(--studio-font-size);
+		font-weight: var(--font-weight-semibold);
+	}
+
+	.checks :global(.studio-icon) {
+		flex: none;
+		inline-size: var(--studio-icon-size-sm);
+		block-size: var(--studio-icon-size-sm);
+	}
+
+	.checks.clear h3 :global(.studio-icon) {
+		color: var(--studio-success);
+	}
+
+	.checks :global(.error) {
+		color: var(--studio-danger);
+	}
+
+	.checks :global(.warning) {
+		color: var(--studio-warning);
+	}
+
+	.checks :global(.info) {
+		color: var(--studio-info);
+	}
+
+	.checks-summary {
+		margin-inline-start: auto;
+		color: var(--studio-text-subtle);
+		font-size: var(--studio-font-size-sm);
+		font-weight: var(--font-weight-regular);
+	}
+
+	.checks-clear {
+		margin: 0;
+		color: var(--studio-text-muted);
+	}
+
+	.checks li {
+		align-items: start;
+		flex-wrap: nowrap;
+	}
+
+	.check-text {
+		display: grid;
+		flex: 1 1 auto;
+		gap: var(--studio-gap-1);
+		min-inline-size: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.check-place {
+		color: var(--studio-text-subtle);
+		font-size: var(--studio-font-size-sm);
+	}
+
 	form {
 		display: grid;
 		gap: var(--studio-gap-5);
