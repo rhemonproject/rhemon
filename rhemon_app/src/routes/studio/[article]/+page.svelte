@@ -5,10 +5,16 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	const title = $derived(
+		!data.article.titleRedacted && data.article.title.trim()
+			? m.studio_page_title_document({ title: data.article.title })
+			: m.studio_page_title()
+	);
 </script>
 
 <svelte:head>
-	<title>{m.studio_page_title()}</title>
+	<title>{title}</title>
 </svelte:head>
 
 {#key data.article.revision.id}

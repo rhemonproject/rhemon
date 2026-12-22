@@ -518,8 +518,9 @@
 		display: grid;
 		gap: var(--studio-gap-3);
 		padding: var(--studio-gap-4) var(--studio-gap-5);
-		border-inline-start: var(--studio-indicator-width) solid var(--studio-warning);
-		background-color: var(--studio-raised);
+		border: 1px solid var(--studio-warning-border);
+		border-radius: var(--studio-radius);
+		background-color: var(--studio-warning-surface);
 	}
 
 	.subject {

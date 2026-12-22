@@ -57,3 +57,21 @@ export function storeDensity(density: StudioDensity) {
 		console.warn('The Studio density could not be stored.', error);
 	}
 }
+
+const ALPHA_NOTICE_KEY = 'rhemon-studio-alpha-notice';
+
+export function readAlphaNoticeDismissed(): boolean {
+	try {
+		return sessionStorage.getItem(ALPHA_NOTICE_KEY) === 'dismissed';
+	} catch {
+		return false;
+	}
+}
+
+export function storeAlphaNoticeDismissed() {
+	try {
+		sessionStorage.setItem(ALPHA_NOTICE_KEY, 'dismissed');
+	} catch (error) {
+		console.warn('The Studio alpha notice could not be dismissed for this session.', error);
+	}
+}

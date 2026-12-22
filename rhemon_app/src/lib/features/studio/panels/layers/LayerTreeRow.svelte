@@ -268,11 +268,6 @@
 		user-select: none;
 	}
 
-	.row:focus-visible {
-		outline: 1px solid var(--studio-interaction);
-		outline-offset: -1px;
-	}
-
 	.row:hover,
 	.hovered {
 		background-color: var(--studio-hover);
@@ -287,15 +282,12 @@
 		background-color: var(--studio-selection-row);
 	}
 
-	.primary::before {
-		position: absolute;
-		inset-block: var(--studio-gap-2);
-		inset-inline-start: 0;
-		inline-size: var(--studio-indicator-width);
-		border-start-end-radius: var(--studio-indicator-width);
-		border-end-end-radius: var(--studio-indicator-width);
-		background-color: var(--studio-interaction);
-		content: '';
+	.selected .label {
+		font-weight: var(--font-weight-medium);
+	}
+
+	.primary .label {
+		font-weight: var(--font-weight-semibold);
 	}
 
 	.drop-before::after,
@@ -423,10 +415,18 @@
 	}
 
 	.stack {
+		visibility: hidden;
 		padding-inline: var(--studio-gap-2);
 		color: var(--studio-text-subtle);
 		font-size: var(--studio-font-size-sm);
 		font-variant-numeric: tabular-nums;
+	}
+
+	.row:hover .stack,
+	.row:focus-visible .stack,
+	.hovered .stack,
+	.selected .stack {
+		visibility: visible;
 	}
 
 	.indicator {

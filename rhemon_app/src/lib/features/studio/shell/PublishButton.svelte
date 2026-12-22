@@ -27,18 +27,15 @@
 		block-size: var(--studio-control-height);
 		padding-inline: var(--studio-gap-5);
 		border-radius: var(--studio-radius);
-		border: var(--border-width-thin) solid var(--studio-border-strong);
-		background-color: var(--studio-raised);
-		color: var(--studio-text-subtle);
+		background-color: var(--studio-action-unavailable);
+		color: var(--studio-on-action);
 		cursor: default;
 		font-weight: var(--font-weight-semibold);
+		transition: background-color var(--studio-duration) var(--studio-easing);
 	}
 
 	.publish.available {
-		border-color: transparent;
 		background-color: var(--studio-action);
-		color: var(--studio-on-action);
-		transition: background-color var(--studio-duration) var(--studio-easing);
 	}
 
 	.publish.available:hover {

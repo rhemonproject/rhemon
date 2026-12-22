@@ -145,8 +145,11 @@
 	--studio-action: var(--studio-ref-action);
 	--studio-action-hover: var(--studio-ref-action-hover-light);
 	--studio-on-action: var(--studio-ref-on-action);
+	--studio-action-unavailable: color-mix(in oklch, var(--studio-action) 55%, var(--studio-chrome));
 	--studio-info: var(--studio-ref-blue-light);
 	--studio-warning: var(--studio-ref-warning-light);
+	--studio-warning-surface: color-mix(in oklch, var(--studio-warning) 8%, var(--studio-panel));
+	--studio-warning-border: color-mix(in oklch, var(--studio-warning) 30%, var(--studio-panel));
 	--studio-danger: var(--studio-ref-danger-light);
 	--studio-success: var(--studio-ref-success-light);
 	--studio-tooltip-background: var(--studio-ref-neutral-21);
