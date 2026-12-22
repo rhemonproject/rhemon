@@ -123,11 +123,7 @@ export class CanvasEditor {
 	});
 	readonly layoutMode: LayoutMode = $derived(describeLayoutMode(this.layout, this.breakpoint));
 	readonly editable = $derived(this.layoutMode === 'own');
-	readonly stageWidth = $derived(
-		this.articleLayout?.source === this.breakpoint
-			? this.articleLayout.width
-			: PREVIEW_WIDTHS[this.breakpoint]
-	);
+	readonly stageWidth = $derived(this.stageWidthFor(this.breakpoint));
 	readonly designScale = $derived(
 		this.articleLayout ? this.stageWidth / this.articleLayout.width : 1
 	);
@@ -191,6 +187,11 @@ export class CanvasEditor {
 		return container === undefined
 			? undefined
 			: resolveLayout(this.document.nodes[container], this.breakpoint);
+	}
+
+	stageWidthFor(breakpoint: Breakpoint): number {
+		const layout = this.articleLayouts[breakpoint];
+		return layout?.source === breakpoint ? layout.width : PREVIEW_WIDTHS[breakpoint];
 	}
 
 	frameOf(id: NodeId) {

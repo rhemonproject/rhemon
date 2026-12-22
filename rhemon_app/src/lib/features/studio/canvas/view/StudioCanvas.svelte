@@ -389,7 +389,8 @@
 			style:top="{Math.round(artboardLabel.position.y - ARTBOARD_LABEL_OFFSET)}px"
 		>
 			<strong>{artboardLabel.name}</strong>
-			{artboardLabel.detail}
+			<span aria-hidden="true">·</span>
+			<span class="detail">{artboardLabel.detail}</span>
 			{#if widthMismatch}
 				<span
 					class="width-warning"
@@ -518,6 +519,10 @@
 		font-size: var(--studio-font-size-sm);
 		white-space: nowrap;
 		pointer-events: none;
+	}
+
+	.artboard-label .detail {
+		font-variant-numeric: tabular-nums;
 	}
 
 	.artboard-label strong {

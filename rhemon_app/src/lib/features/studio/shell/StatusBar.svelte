@@ -3,7 +3,11 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { toInlineLabel } from '../inline-label.ts';
 	import Minus from '@lucide/svelte/icons/minus';
+	import Monitor from '@lucide/svelte/icons/monitor';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Smartphone from '@lucide/svelte/icons/smartphone';
+	import Tablet from '@lucide/svelte/icons/tablet';
+	import type { Breakpoint } from '#lib/features/documents/types.ts';
 	import { describeHeightProblem } from '../canvas/breakpoints.ts';
 	import { describeDocumentLimitProblem } from '../core/document-limits.ts';
 	import type { DrawingToolId } from '../drawing/drawing.svelte.ts';
@@ -15,6 +19,7 @@
 	import type { TableEditor } from '../table/table-editor.svelte.ts';
 	import IconButton from '../ui/IconButton.svelte';
 	import MenuList from '../ui/MenuList.svelte';
+	import Segmented from '../ui/Segmented.svelte';
 	import { commandEntry } from './menus.ts';
 	import { separator } from '../ui/menu.ts';
 	import ChecksButton from './ChecksButton.svelte';
@@ -106,12 +111,18 @@
 		};
 	});
 
-	const dimensions = $derived.by(() => {
-		const label = BREAKPOINT_LABELS[editor.breakpoint];
-		const layout = editor.articleLayout;
-		if (layout) return `${label} · ${layout.width} × ${editor.articleHeight ?? layout.height}`;
-		return m.studio_status_dimensions_flow({ label, width: editor.stageWidth });
-	});
+	const BREAKPOINT_ICONS = { wide: Monitor, medium: Tablet, compact: Smartphone } as const;
+	const BREAKPOINT_ORDER: readonly Breakpoint[] = ['compact', 'medium', 'wide'];
+
+	const breakpointOptions = $derived(
+		BREAKPOINT_ORDER.map((breakpoint) => ({
+			value: breakpoint,
+			label: BREAKPOINT_LABELS[breakpoint],
+			detail: String(editor.stageWidthFor(breakpoint)),
+			icon: BREAKPOINT_ICONS[breakpoint],
+			shortcut: session.commands.shortcut(`breakpoint-${breakpoint}`)
+		}))
+	);
 
 	let zoomAnchor = $state<{ x: number; bottom: number; alignRight: number } | undefined>();
 
@@ -130,7 +141,14 @@
 	<span class={['item', 'hint', { informative: hint.informative }]} role="status">{hint.text}</span>
 	<div class="trailing">
 		<ChecksButton />
-		<span class="item">{dimensions}</span>
+		<div class="breakpoints">
+			<Segmented
+				label={m.studio_menu_breakpoint()}
+				options={breakpointOptions}
+				value={editor.breakpoint}
+				onchange={(breakpoint: Breakpoint) => session.setBreakpoint(breakpoint)}
+			/>
+		</div>
 		<div class="zoom">
 			<IconButton
 				icon={Minus}
@@ -219,6 +237,12 @@
 		flex: none;
 		align-items: center;
 		gap: var(--studio-gap-5);
+	}
+
+	.breakpoints {
+		--studio-field-height: var(--studio-control-height-sm);
+
+		flex: none;
 	}
 
 	.zoom {

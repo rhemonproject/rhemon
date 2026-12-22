@@ -3,6 +3,8 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Keyboard from '@lucide/svelte/icons/keyboard';
+	import { findUnavailableReason, insertLibraryItem } from '../panels/insert/insertions.ts';
+	import { findLibraryItem } from '../panels/insert/library.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import { TOOLS } from '../session/tools.ts';
 	import IconButton from '../ui/IconButton.svelte';
@@ -13,10 +15,12 @@
 
 	const GROUPS = [
 		TOOLS.filter((tool) => tool.id === 'select' || tool.id === 'hand'),
-		TOOLS.filter((tool) => tool.id === 'text' || tool.id === 'image'),
+		TOOLS.filter((tool) => tool.id === 'text'),
+		TOOLS.filter((tool) => tool.id === 'image'),
 		TOOLS.filter((tool) => tool.shape !== undefined),
 		TOOLS.filter((tool) => tool.drawing !== undefined || tool.id === 'connector')
 	];
+	const INSERTABLE = ['table', 'chart', 'formula', 'facts'].map(findLibraryItem);
 
 	let moreAnchor = $state<{ x: number; y: number } | undefined>();
 </script>
@@ -44,6 +48,18 @@
 				onclick={() => session.setTool(tool.id)}
 			/>
 		{/each}
+	{/each}
+	<span class="separator" aria-hidden="true"></span>
+	{#each INSERTABLE as item (item.id)}
+		{@const reason = findUnavailableReason(session, item)}
+		<IconButton
+			icon={item.icon}
+			label={item.label}
+			disabled={reason !== undefined}
+			{reason}
+			placement="right"
+			onclick={() => insertLibraryItem(session, item)}
+		/>
 	{/each}
 	<span class="separator" aria-hidden="true"></span>
 	<IconButton
@@ -102,7 +118,7 @@
 	}
 
 	.separator {
-		inline-size: 1.25rem;
+		inline-size: var(--studio-divider-length);
 		block-size: 1px;
 		margin-block: var(--studio-gap-3);
 		background-color: var(--studio-border-strong);

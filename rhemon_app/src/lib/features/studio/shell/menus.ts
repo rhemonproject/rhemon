@@ -211,8 +211,8 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				separator('view-1'),
 				entry('toggle-rulers'),
 				entry('toggle-dot-grid'),
-				commandEntry(session, 'toggle-grid', { checked: editor.gridSnapping }),
-				commandEntry(session, 'toggle-column-grid', { checked: editor.columnGridVisible }),
+				entry('toggle-grid'),
+				entry('toggle-column-grid'),
 				entry('clear-guides'),
 				separator('view-2'),
 				{

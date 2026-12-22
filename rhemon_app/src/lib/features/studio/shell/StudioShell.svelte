@@ -14,6 +14,7 @@
 	import SourceDialogs from '../sources/SourceDialogs.svelte';
 	import IconButton from '../ui/IconButton.svelte';
 	import AlphaNotice from './AlphaNotice.svelte';
+	import ContextBar from './ContextBar.svelte';
 	import ContextMenu from './ContextMenu.svelte';
 	import InspectorPanel from './InspectorPanel.svelte';
 	import LeftPanel from './LeftPanel.svelte';
@@ -104,6 +105,7 @@
 	style:--inspector-width="{session.panels.inspectorOpen ? session.panels.inspectorWidth : 0}px"
 >
 	<MenuBar />
+	<ContextBar />
 	<AlphaNotice {elementCount} />
 	<div class="workbench">
 		<ToolRail />
@@ -182,7 +184,7 @@
 		inset: 0;
 		display: grid;
 		grid-template-rows:
-			var(--studio-menubar-height) auto minmax(0, 1fr)
+			var(--studio-menubar-height) var(--studio-contextbar-height) auto minmax(0, 1fr)
 			var(--studio-statusbar-height);
 		overflow: clip;
 		user-select: none;

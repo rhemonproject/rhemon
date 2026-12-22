@@ -386,6 +386,12 @@ export const LIBRARY: readonly LibraryGroup[] = [
 	}
 ];
 
+export function findLibraryItem(id: string): LibraryItem {
+	const item = LIBRARY.flatMap((group) => group.items).find((entry) => entry.id === id);
+	if (!item) throw new Error(`Unknown library item: ${id}`);
+	return item;
+}
+
 export function isPlanned(item: LibraryItem): boolean {
 	return item.action.kind === 'unavailable';
 }

@@ -6,6 +6,7 @@
 	interface Option {
 		value: Value;
 		label: string;
+		detail?: string;
 		icon?: StudioIcon;
 		shortcut?: string;
 		disabled?: boolean;
@@ -41,7 +42,11 @@
 			role="radio"
 			class="segment"
 			aria-checked={value === option.value}
-			aria-label={iconOnly ? option.label : undefined}
+			aria-label={iconOnly
+				? option.label
+				: option.detail
+					? `${option.label} ${option.detail}`
+					: undefined}
 			aria-disabled={optionDisabled || undefined}
 			{@attach tooltip(
 				iconOnly || optionDisabled
@@ -61,6 +66,9 @@
 			{/if}
 			{#if !iconOnly}
 				<span>{option.label}</span>
+				{#if option.detail}
+					<span class="detail" aria-hidden="true">{option.detail}</span>
+				{/if}
 			{/if}
 		</button>
 	{/each}
@@ -98,6 +106,11 @@
 	.segment :global(.studio-icon) {
 		inline-size: var(--studio-icon-size-sm);
 		block-size: var(--studio-icon-size-sm);
+	}
+
+	.detail {
+		color: var(--studio-text-subtle);
+		font-variant-numeric: tabular-nums;
 	}
 
 	.segment:hover:not([aria-disabled]) {
