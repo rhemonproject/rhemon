@@ -27,7 +27,7 @@
 			<span class="text">
 				<span class="title" {@attach truncationTitle(source.title)}>{source.title}</span>
 				{#if source.byline !== ''}
-					<span class="byline">{source.byline}</span>
+					<span class="byline" {@attach truncationTitle(source.byline)}>{source.byline}</span>
 				{/if}
 			</span>
 			<span class="usage">
@@ -54,7 +54,12 @@
 				<ul class="elements">
 					{#each source.elements as element (element.id)}
 						<li>
-							<button type="button" class="element" onclick={() => onshow(element.id)}>
+							<button
+								type="button"
+								class="element"
+								{@attach truncationTitle(element.label)}
+								onclick={() => onshow(element.id)}
+							>
 								{element.label}
 							</button>
 						</li>
@@ -178,6 +183,7 @@
 
 	.details {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--studio-gap-2);
 		padding: var(--studio-gap-1) var(--source-inset) var(--studio-gap-4)
 			calc(
@@ -201,6 +207,10 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+
+	.elements > li {
+		min-inline-size: 0;
 	}
 
 	.element {

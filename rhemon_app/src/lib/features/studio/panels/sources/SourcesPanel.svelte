@@ -67,6 +67,7 @@
 
 	.list {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		margin: 0 calc(var(--studio-gap-2) - var(--studio-gap-5));
 		padding: 0;
 		list-style: none;
