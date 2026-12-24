@@ -209,7 +209,72 @@ describe('checkDocument', () => {
 		});
 		expect(checkDocument(document).map(({ id, severity }) => [id, severity])).toEqual([
 			['facts-without-entries:none', 'error'],
-			['empty-fact:blank', 'warning']
+			['empty-fact:blank', 'warning'],
+			['empty-fact-value:blank', 'info']
+		]);
+	});
+
+	it('notes key facts that still need a value', () => {
+		const entry = (id: string, label: string) => ({ id, label: text(label), value: [] });
+		const document = createDocument({
+			person: {
+				type: 'facts',
+				entries: [entry('born', 'Born'), entry('died', 'Died')],
+				frames: frame(0, 300)
+			}
+		});
+
+		expect(checkDocument(document)).toEqual([
+			{
+				id: 'empty-fact-value:person',
+				severity: 'info',
+				nodeId: 'person',
+				message: 'Key facts without a value: Born, Died.'
+			}
+		]);
+	});
+
+	it('notes empty sections once instead of every empty text in them', () => {
+		const paragraph = (id: string, value: string) => ({
+			type: 'text',
+			blocks: [{ id: `${id}-paragraph`, type: 'paragraph', content: text(value) }],
+			frames: frame(0, 300)
+		});
+		const heading = (value: string) => ({
+			type: 'heading',
+			content: text(value),
+			frames: frame(0, 300)
+		});
+		const document = createDocument({
+			life: { type: 'section', children: ['life-heading', 'life-text', 'youth'] },
+			'life-heading': heading('Life'),
+			'life-text': paragraph('life-text', ' '),
+			youth: { type: 'section', children: ['youth-heading', 'youth-text'] },
+			'youth-heading': heading('Youth'),
+			'youth-text': paragraph('youth-text', ''),
+			work: { type: 'section', children: ['work-heading', 'work-text', 'later'] },
+			'work-heading': heading('Work'),
+			'work-text': paragraph('work-text', 'Sculptures'),
+			later: { type: 'section', children: ['later-heading', 'later-text'] },
+			'later-heading': heading(''),
+			'later-text': paragraph('later-text', ''),
+			pictured: { type: 'section', children: ['pictured-heading', 'pictured-figure'] },
+			'pictured-heading': heading('Pictured'),
+			'pictured-figure': { type: 'figure', media: 'm', alt: 'A bust', frames: frame(0, 300) }
+		});
+
+		document.nodes.article.children = ['title', 'body', 'life', 'work', 'pictured'];
+
+		const found = checkDocument(document).map(({ id, severity, message }) => [
+			id,
+			severity,
+			message
+		]);
+
+		expect(found).toEqual([
+			['empty-heading:later-heading', 'warning', 'Empty heading.'],
+			['empty-section:life', 'info', 'The section “Life” has no text yet.'],
+			['empty-section:later', 'info', 'A section without a heading has no text yet.']
 		]);
 	});
 

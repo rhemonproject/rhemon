@@ -13,7 +13,8 @@ import {
 	hasVisibleText,
 	listBlockContents,
 	listKnownBlocks,
-	listKnownInlines
+	listKnownInlines,
+	toPlainText
 } from '#lib/features/documents/content.ts';
 import { listInlineContents } from '#lib/features/documents/element-contents.ts';
 import { readFactEntries } from '#lib/features/documents/facts.ts';
@@ -154,22 +155,87 @@ function checkFacts(nodeId: NodeId, node: DocumentNode): Diagnostic[] {
 	}
 	const isEmpty = (entry: FactEntry) =>
 		!hasInlineContent(entry.label) && !hasInlineContent(entry.value);
-	return entries.some(isEmpty)
-		? [
-				{
-					id: `empty-fact:${nodeId}`,
-					severity: 'warning',
-					nodeId,
-					message: m.studio_diagnostic_empty_fact()
-				}
-			]
-		: [];
+	const withoutValue = entries
+		.filter((entry) => hasInlineContent(entry.label) && !hasInlineContent(entry.value))
+		.map((entry) => toPlainText(entry.label));
+	const diagnostics: Diagnostic[] = [];
+	if (entries.some(isEmpty)) {
+		diagnostics.push({
+			id: `empty-fact:${nodeId}`,
+			severity: 'warning',
+			nodeId,
+			message: m.studio_diagnostic_empty_fact()
+		});
+	}
+	if (withoutValue.length > 0) {
+		diagnostics.push({
+			id: `empty-fact-value:${nodeId}`,
+			severity: 'info',
+			nodeId,
+			message: m.studio_diagnostic_empty_fact_values({ labels: withoutValue.join(', ') })
+		});
+	}
+	return diagnostics;
 }
 
-function checkContent({ document, tree }: CheckContext): Diagnostic[] {
+function listDescendants(tree: DocumentTree, nodeId: NodeId): NodeId[] {
+	return (tree.children.get(nodeId) ?? []).flatMap((childId) => [
+		childId,
+		...listDescendants(tree, childId)
+	]);
+}
+
+const STRUCTURAL_TYPES: ReadonlySet<string> = new Set(['heading', 'section', 'group']);
+
+function isEmptySection({ document, tree }: CheckContext, sectionId: NodeId): boolean {
+	const nodes = listDescendants(tree, sectionId).map((nodeId) => document.nodes[nodeId]);
+	const texts = nodes.filter((node) => node.type === 'text');
+	return (
+		texts.length > 0 &&
+		texts.every(isEmptyText) &&
+		nodes.every((node) => node.type === 'text' || STRUCTURAL_TYPES.has(node.type))
+	);
+}
+
+function listEmptySections(context: CheckContext): NodeId[] {
+	const { document, tree } = context;
+	const empty: NodeId[] = [];
+	const visit = (nodeId: NodeId) => {
+		if (document.nodes[nodeId].type === 'section' && isEmptySection(context, nodeId)) {
+			empty.push(nodeId);
+			return;
+		}
+		for (const childId of tree.children.get(nodeId) ?? []) visit(childId);
+	};
+	if (tree.root !== undefined) visit(tree.root);
+	return empty;
+}
+
+function describeEmptySection({ document, tree }: CheckContext, sectionId: NodeId): Diagnostic {
+	const headingId = tree.children.get(sectionId)?.[0];
+	const heading = headingId === undefined ? undefined : document.nodes[headingId];
+	const title = heading?.type === 'heading' ? toPlainText(heading.content) : '';
+	return {
+		id: `empty-section:${sectionId}`,
+		severity: 'info',
+		nodeId: sectionId,
+		message:
+			title === ''
+				? m.studio_diagnostic_empty_untitled_section()
+				: m.studio_diagnostic_empty_section({ title })
+	};
+}
+
+function checkContent(context: CheckContext): Diagnostic[] {
+	const { document, tree } = context;
 	const titleId = tree.root === undefined ? undefined : tree.children.get(tree.root)?.[0];
+	const emptySections = new Set(listEmptySections(context));
+	const withinEmptySections = new Set(
+		[...emptySections].flatMap((sectionId) => listDescendants(tree, sectionId))
+	);
 	return tree.order.flatMap((nodeId): Diagnostic[] => {
 		const node = document.nodes[nodeId];
+		if (emptySections.has(nodeId)) return [describeEmptySection(context, nodeId)];
 		if (!isKnownNode(node)) {
 			return [
 				{
@@ -199,7 +265,7 @@ function checkContent({ document, tree }: CheckContext): Diagnostic[] {
 						}
 					];
 		}
-		if (node.type === 'text' && isEmptyText(node)) {
+		if (node.type === 'text' && isEmptyText(node) && !withinEmptySections.has(nodeId)) {
 			return [
 				{
 					id: `empty-text:${nodeId}`,
