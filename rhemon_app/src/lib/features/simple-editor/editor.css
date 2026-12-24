@@ -87,7 +87,7 @@
 .simple-field[data-empty]::before {
 	content: attr(data-placeholder);
 	display: block;
-	color: var(--color-text-placeholder);
+	color: var(--color-text-muted);
 	font-style: italic;
 	pointer-events: none;
 }

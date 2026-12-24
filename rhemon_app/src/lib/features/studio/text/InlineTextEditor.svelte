@@ -130,7 +130,7 @@
 		content: attr(data-placeholder);
 		float: inline-start;
 		block-size: 0;
-		color: var(--color-text-placeholder);
+		color: var(--color-text-muted);
 		font-style: italic;
 		pointer-events: none;
 	}

@@ -356,13 +356,13 @@
 
 [data-studio-hint]::before {
 	content: attr(data-studio-hint);
-	color: var(--color-text-placeholder);
+	color: var(--color-text-muted);
 	font-style: italic;
 	pointer-events: none;
 }
 
 [data-studio-hint-area] {
-	outline: 1px dashed var(--color-text-placeholder);
+	outline: 1px dashed var(--color-text-muted);
 	outline-offset: -1px;
 }
 
