@@ -25,17 +25,23 @@
 <style>
 	.publish {
 		block-size: var(--studio-control-height);
-		padding-inline: var(--studio-gap-5);
+		padding-inline: calc(var(--studio-gap-5) - var(--border-width-thin));
+		border: var(--border-width-thin) solid var(--studio-border-strong);
 		border-radius: var(--studio-radius);
-		background-color: var(--studio-action-unavailable);
-		color: var(--studio-on-action);
+		background-color: var(--studio-raised);
+		color: var(--studio-text);
 		cursor: default;
 		font-weight: var(--font-weight-semibold);
-		transition: background-color var(--studio-duration) var(--studio-easing);
+		transition:
+			background-color var(--studio-duration) var(--studio-easing),
+			border-color var(--studio-duration) var(--studio-easing),
+			color var(--studio-duration) var(--studio-easing);
 	}
 
 	.publish.available {
+		border-color: transparent;
 		background-color: var(--studio-action);
+		color: var(--studio-on-action);
 	}
 
 	.publish.available:hover {

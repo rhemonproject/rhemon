@@ -214,3 +214,24 @@ describe('breakpoint overview', () => {
 		await expect.element(overview).not.toBeInTheDocument();
 	});
 });
+
+describe('publish button', () => {
+	const publish = page.getByRole('button', { name: 'Publish', exact: true });
+
+	it('stays a neutral outlined button until there is something to publish', async () => {
+		await expect.element(publish).toHaveAttribute('aria-disabled', 'true');
+		const unavailable = getComputedStyle(publish.element());
+		const neutral = {
+			background: unavailable.backgroundColor,
+			border: unavailable.borderTopColor
+		};
+		expect(neutral.border).not.toBe('rgba(0, 0, 0, 0)');
+
+		insertShape(session.editor, 'rectangle');
+		await expect.element(publish).toHaveAttribute('aria-disabled', 'false');
+		await expect
+			.poll(() => getComputedStyle(publish.element()).borderTopColor)
+			.toBe('rgba(0, 0, 0, 0)');
+		expect(getComputedStyle(publish.element()).backgroundColor).not.toBe(neutral.background);
+	});
+});

@@ -162,7 +162,6 @@
 	--studio-action: var(--studio-ref-action);
 	--studio-action-hover: var(--studio-ref-action-hover-light);
 	--studio-on-action: var(--studio-ref-on-action);
-	--studio-action-unavailable: color-mix(in srgb, var(--studio-action) 60%, var(--studio-chrome));
 	--studio-info: var(--studio-ref-blue-light);
 	--studio-warning: var(--studio-ref-warning-light);
 	--studio-warning-surface: color-mix(in oklch, var(--studio-warning) 8%, var(--studio-panel));
