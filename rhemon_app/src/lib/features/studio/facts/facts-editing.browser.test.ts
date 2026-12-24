@@ -164,6 +164,19 @@ describe('key facts in Studio', () => {
 		expect(saved.nodes[findFacts().id]).toEqual(session.document.nodes[findFacts().id]);
 	});
 
+	it('name their type once in the inspector header until they are renamed', async () => {
+		await openStudio({ kind: 'article', article: createArticle(createFactsArticle()) });
+		session.editor.selection.replace([FACTS]);
+		const name = page.getByRole('textbox', { name: 'Layer name' });
+		const readType = () => document.querySelector('.inspector-header .type')?.textContent;
+		await expect.element(name).toHaveValue('Key facts');
+		expect(readType()).toBeUndefined();
+
+		await name.fill('Rock data');
+		await userEvent.keyboard('{Enter}');
+		await expect.poll(readType).toBe('Key facts');
+	});
+
 	it('cite a new source from an entry', async () => {
 		await openStudio({ kind: 'new', id: 'new-1' });
 		session.panels.leftTab = 'insert';

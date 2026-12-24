@@ -77,7 +77,9 @@
 		{:else}
 			<h2 class="name static">{name}</h2>
 		{/if}
-		<p class="type">{type}</p>
+		{#if type !== name}
+			<p class="type">{type}</p>
+		{/if}
 	</div>
 	{#if ids.length > 0}
 		<CommandButton id="toggle-lock" icon={Lock} toggle size="sm" placement="left" />
