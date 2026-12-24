@@ -150,9 +150,19 @@ function createViewCommands(session: StudioSession): Command[] {
 			id: `breakpoint-${breakpoint}`,
 			label: BREAKPOINT_LABELS[breakpoint],
 			isAvailable: () => true,
-			isActive: () => session.editor.breakpoint === breakpoint,
+			isActive: () => !session.breakpointOverview && session.editor.breakpoint === breakpoint,
 			run: () => session.setBreakpoint(breakpoint)
 		})),
+		{
+			id: 'breakpoint-overview',
+			label: m.studio_overview_label(),
+			isAvailable: () => true,
+			isActive: () => session.breakpointOverview,
+			run: () => {
+				if (session.breakpointOverview) session.closeBreakpointOverview();
+				else session.openBreakpointOverview();
+			}
+		},
 		...THEMES.map(({ theme, label }) => ({
 			id: `theme-${theme}`,
 			label: label(),

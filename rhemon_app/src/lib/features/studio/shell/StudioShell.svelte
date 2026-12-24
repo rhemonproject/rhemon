@@ -6,6 +6,7 @@
 	import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
 	import { onMount } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
+	import BreakpointOverview from '../canvas/view/BreakpointOverview.svelte';
 	import StudioCanvas from '../canvas/view/StudioCanvas.svelte';
 	import { listenForClipboardEvents } from '../clipboard/clipboard-events.ts';
 	import { refuseFileDrop } from '../media/media-transfer.ts';
@@ -74,6 +75,12 @@
 
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
+		if (session.breakpointOverview) {
+			if (event.key !== 'Escape') return;
+			event.preventDefault();
+			session.closeBreakpointOverview();
+			return;
+		}
 		const typing = isTextEntry(event.target);
 		if (event.code === 'Space' && !isActivatable(event.target) && !typing) {
 			event.preventDefault();
@@ -148,6 +155,9 @@
 		{/if}
 		<main class="workspace" aria-label={m.studio_shell_workspace()}>
 			<StudioCanvas />
+			{#if session.breakpointOverview}
+				<BreakpointOverview />
+			{/if}
 			{#if !session.panels.leftOpen && !drawers.current}
 				<div class="reopen start">
 					<IconButton

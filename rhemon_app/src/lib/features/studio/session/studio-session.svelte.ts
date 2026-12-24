@@ -234,6 +234,7 @@ export class StudioSession {
 	shortcutsOpen = $state(false);
 	openArticleOpen = $state(false);
 	publishOpen = $state(false);
+	breakpointOverview = $state(false);
 	translationOpen = $state(false);
 	draftDecisionOpen = $state(false);
 	redactionNoticeOpen = $state(false);
@@ -480,8 +481,19 @@ export class StudioSession {
 	}
 
 	setBreakpoint(breakpoint: Breakpoint) {
+		this.breakpointOverview = false;
 		this.editor.breakpoint = breakpoint;
 		this.setTool(this.toolUnavailableReason(this.tool) ? 'select' : this.tool);
+	}
+
+	openBreakpointOverview() {
+		this.finishTextEdit();
+		this.editor.selection.clear();
+		this.breakpointOverview = true;
+	}
+
+	closeBreakpointOverview() {
+		this.breakpointOverview = false;
 	}
 
 	check(document: ArticleDocument): Diagnostic[] {

@@ -182,3 +182,28 @@ describe('narrow windows', () => {
 		expect(page.getByRole('button', { name: 'Inspector', exact: true }).elements()).toHaveLength(0);
 	});
 });
+
+describe('breakpoint overview', () => {
+	const breakpoints = page.getByRole('radiogroup', { name: 'Breakpoint' });
+	const overview = page.getByRole('region', { name: 'All breakpoints' });
+
+	it('shows every breakpoint read-only and returns to the chosen one', async () => {
+		await breakpoints.getByRole('radio', { name: /^All/ }).click();
+		await expect.element(overview).toBeVisible();
+		for (const name of ['Mobile', 'Tablet', 'Desktop']) {
+			await expect.element(overview.getByRole('button', { name: `Edit ${name}` })).toBeVisible();
+		}
+		expect(overview.element().querySelectorAll('[inert] h1')).toHaveLength(3);
+
+		await overview.getByRole('button', { name: 'Edit Tablet' }).click();
+		await expect.element(overview).not.toBeInTheDocument();
+		expect(session.editor.breakpoint).toBe('medium');
+	});
+
+	it('closes on Escape', async () => {
+		await breakpoints.getByRole('radio', { name: /^All/ }).click();
+		await expect.element(overview).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(overview).not.toBeInTheDocument();
+	});
+});

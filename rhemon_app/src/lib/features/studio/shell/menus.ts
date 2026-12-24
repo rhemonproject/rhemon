@@ -222,7 +222,9 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 					entries: [
 						entry('breakpoint-wide'),
 						entry('breakpoint-medium'),
-						entry('breakpoint-compact')
+						entry('breakpoint-compact'),
+						separator('breakpoints-1'),
+						entry('breakpoint-overview')
 					]
 				},
 				commandEntry(session, 'toggle-reader-preview', { checked: editor.readerPreview }),

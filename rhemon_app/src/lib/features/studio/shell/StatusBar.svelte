@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import { toInlineLabel } from '../inline-label.ts';
+	import Columns3 from '@lucide/svelte/icons/columns-3';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Monitor from '@lucide/svelte/icons/monitor';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -114,15 +115,23 @@
 	const BREAKPOINT_ICONS = { wide: Monitor, medium: Tablet, compact: Smartphone } as const;
 	const BREAKPOINT_ORDER: readonly Breakpoint[] = ['compact', 'medium', 'wide'];
 
-	const breakpointOptions = $derived(
-		BREAKPOINT_ORDER.map((breakpoint) => ({
+	type BreakpointChoice = Breakpoint | 'all';
+
+	const breakpointOptions = $derived([
+		...BREAKPOINT_ORDER.map((breakpoint) => ({
 			value: breakpoint,
 			label: BREAKPOINT_LABELS[breakpoint],
 			detail: String(editor.stageWidthFor(breakpoint)),
 			icon: BREAKPOINT_ICONS[breakpoint],
 			shortcut: session.commands.shortcut(`breakpoint-${breakpoint}`)
-		}))
-	);
+		})),
+		{ value: 'all' as BreakpointChoice, label: m.studio_breakpoint_all(), icon: Columns3 }
+	]);
+
+	function chooseBreakpoint(choice: BreakpointChoice) {
+		if (choice === 'all') session.openBreakpointOverview();
+		else session.setBreakpoint(choice);
+	}
 
 	let zoomAnchor = $state<{ x: number; bottom: number; alignRight: number } | undefined>();
 
@@ -145,8 +154,8 @@
 			<Segmented
 				label={m.studio_menu_breakpoint()}
 				options={breakpointOptions}
-				value={editor.breakpoint}
-				onchange={(breakpoint: Breakpoint) => session.setBreakpoint(breakpoint)}
+				value={session.breakpointOverview ? 'all' : editor.breakpoint}
+				onchange={chooseBreakpoint}
 			/>
 		</div>
 		<div class="zoom">
