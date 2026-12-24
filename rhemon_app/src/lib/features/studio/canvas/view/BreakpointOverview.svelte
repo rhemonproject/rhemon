@@ -27,8 +27,8 @@
 		available > 0 ? Math.min(1, (available - gap * (previews.length - 1)) / totalWidth) : 0
 	);
 
-	const focusFirst = (element: HTMLElement) => {
-		element.querySelector('button')?.focus();
+	const focusCurrent = (element: HTMLElement) => {
+		element.querySelector<HTMLElement>('.edit.current')?.focus();
 	};
 
 	const readGap = (element: HTMLElement) => {
@@ -40,7 +40,7 @@
 	}
 </script>
 
-<section class="overview" aria-label={m.studio_overview_label()} {@attach focusFirst}>
+<section class="overview" aria-label={m.studio_overview_label()} {@attach focusCurrent}>
 	<p class="hint">{m.studio_overview_hint()}</p>
 	<div class="row" bind:clientWidth={available} {@attach readGap}>
 		{#each previews as preview (preview.breakpoint)}

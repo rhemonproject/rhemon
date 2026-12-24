@@ -200,6 +200,13 @@ describe('breakpoint overview', () => {
 		expect(session.editor.breakpoint).toBe('medium');
 	});
 
+	it('focuses the current breakpoint without a focus ring when opened by pointer', async () => {
+		await breakpoints.getByRole('radio', { name: /^All/ }).click();
+		const current = overview.getByRole('button', { name: 'Edit Desktop' });
+		await expect.element(current).toHaveFocus();
+		expect(current.element().matches(':focus-visible')).toBe(false);
+	});
+
 	it('closes on Escape', async () => {
 		await breakpoints.getByRole('radio', { name: /^All/ }).click();
 		await expect.element(overview).toBeVisible();
