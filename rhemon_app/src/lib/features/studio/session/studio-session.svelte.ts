@@ -55,6 +55,8 @@ import { replaceCellContent } from '../table/table-cells.ts';
 import type { TableEditor } from '../table/table-editor.svelte.ts';
 import { findTableCell, isTableNode } from '../table/table-model.ts';
 import type { TextEditor, TextEditResult } from '../text/text-editor.svelte.ts';
+import { readNewArticleKey } from '../drafts/local-drafts.ts';
+import { TemplateHints } from '../templates/template-hints.ts';
 import { PublishedAddress } from './published-address.svelte.ts';
 import { PublishedTextKind } from './published-text-kind.svelte.ts';
 import { createStudioCommands } from './studio-commands.ts';
@@ -208,6 +210,7 @@ export class StudioSession {
 	readonly media: StudioMedia;
 	readonly formulas = new StudioFormulas();
 	readonly sources = new StudioSources(this);
+	readonly templateHints: TemplateHints;
 	readonly canvasUploads: CanvasUploads;
 	readonly listDrafts: DraftApi['list'];
 	readonly apple = isApplePlatform();
@@ -271,6 +274,10 @@ export class StudioSession {
 		this.reopen = options.reopen;
 		this.listDrafts = services.api.list;
 		this.editor = new CanvasEditor(opening.document);
+		this.templateHints = new TemplateHints({
+			draftId: opening.start.draft?.id ?? readNewArticleKey(opening.start.key),
+			created: opening.hints
+		});
 		this.sync = new DraftSync({
 			start: { ...opening.start, redactionReloaded: options.redactionReloaded },
 			...services,
@@ -281,7 +288,10 @@ export class StudioSession {
 				!this.editor.store.changed &&
 				this.#readTextOperation() === undefined,
 			prepareHandover: () => this.finishTextEdit(),
-			onBound: options.onBound,
+			onBound: (target, draft) => {
+				this.templateHints.bind(draft.id);
+				options.onBound(target, draft);
+			},
 			onSignedIn: options.onSignedIn,
 			onRedacted: () => {
 				this.finished = true;

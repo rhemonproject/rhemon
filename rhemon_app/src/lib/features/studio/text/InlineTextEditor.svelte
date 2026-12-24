@@ -56,7 +56,8 @@
 		original.after(mount);
 		original.style.display = 'none';
 		const created = openTextEditor(session, request, mount, () => session.focusCanvas(), {
-			onEditCitation: () => session.sources.openCitation()
+			onEditCitation: () => session.sources.openCitation(),
+			hintOnRoot: true
 		});
 		textEditor = created;
 		mount.addEventListener('focusout', handleFocusOut);

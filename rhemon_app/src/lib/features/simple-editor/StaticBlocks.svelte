@@ -7,9 +7,14 @@
 	interface Props {
 		blocks: unknown;
 		labelCitation: CitationLabeler;
+		hints: ReadonlyMap<string, string>;
 	}
 
-	let { blocks, labelCitation }: Props = $props();
+	let { blocks, labelCitation, hints }: Props = $props();
+
+	function findHint(element: Record<string, unknown>): string | undefined {
+		return typeof element.id === 'string' ? hints.get(element.id) : undefined;
+	}
 
 	function listRecords(value: unknown): Record<string, unknown>[] {
 		return Array.isArray(value)
@@ -22,11 +27,15 @@
 
 {#each listRecords(blocks) as block, index (index)}
 	{#if block.type === 'paragraph'}
-		<p><StaticInlines content={block.content} {labelCitation} /><br class="line-holder" /></p>
+		<p data-studio-hint={findHint(block)}>
+			<StaticInlines content={block.content} {labelCitation} /><br class="line-holder" />
+		</p>
 	{:else if block.type === 'list'}
 		<svelte:element this={block.ordered === true ? 'ol' : 'ul'} class="studio-list">
 			{#each listRecords(block.items) as item, itemIndex (itemIndex)}
-				<li><StaticInlines content={item.content} {labelCitation} /></li>
+				<li data-studio-hint={findHint(item)}>
+					<StaticInlines content={item.content} {labelCitation} />
+				</li>
 			{/each}
 		</svelte:element>
 	{:else}

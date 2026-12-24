@@ -9,7 +9,7 @@
 	import { CHANGES_PAGE_SIZE, NO_FILTER } from '#lib/features/changes/query.ts';
 	import { draftApi, type DraftApi } from '#lib/features/drafts/api.ts';
 	import type { ApiOutcome } from '#lib/api/client.ts';
-	import { loadOwnDrafts, type DraftListing } from './drafts/draft-entries.ts';
+	import { loadOwnDrafts, type DraftEntry, type DraftListing } from './drafts/draft-entries.ts';
 	import { localDrafts, type LocalDrafts } from './drafts/local-drafts.ts';
 	import { describeFailure } from './drafts/messages.ts';
 	import OpenArticleForm from './drafts/OpenArticleForm.svelte';
@@ -26,6 +26,7 @@
 		type StartDocument,
 		type StartSection
 	} from './start/start-documents.ts';
+	import { keepTemplateHints } from './templates/template-hints.ts';
 	import ActionButton from './ui/ActionButton.svelte';
 	import Dialog from './ui/Dialog.svelte';
 
@@ -80,11 +81,19 @@
 			: []
 	);
 
+	function listDraftIds(entries: readonly DraftEntry[]): string[] {
+		return entries.flatMap(({ location }) => {
+			if (location.kind === 'draft') return [location.draftId];
+			return location.kind === 'new' ? [location.id] : [];
+		});
+	}
+
 	async function load() {
 		listing = undefined;
 		publishedFailure = undefined;
 		const loaded = await loadOwnDrafts(api, local);
 		if (loaded.kind === 'ready') {
+			keepTemplateHints(listDraftIds(loaded.entries));
 			const changes = await loadPublished(loaded.account.username);
 			published = changes.ok ? describePublishedDocuments(changes.value.changes) : [];
 			if (!changes.ok) publishedFailure = describeFailure(changes.failure);

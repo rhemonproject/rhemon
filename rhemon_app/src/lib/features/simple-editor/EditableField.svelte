@@ -66,6 +66,7 @@
 		lang={language}
 		dir={direction}
 		data-placeholder={placeholder}
+		aria-placeholder={placeholder}
 		data-empty={emptyWhileEditing ? '' : undefined}
 	></div>
 {:else}
@@ -75,6 +76,7 @@
 		tabindex="0"
 		aria-label={label}
 		aria-multiline={multiline}
+		aria-placeholder={placeholder}
 		lang={language}
 		dir={direction}
 		data-edit-field={key}

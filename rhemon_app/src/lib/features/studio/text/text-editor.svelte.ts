@@ -83,6 +83,7 @@ export interface TextEditorOptions {
 	keys?: Readonly<Record<string, Command>>;
 	onPaste?: (data: DataTransfer) => boolean;
 	onEditCitation?: () => void;
+	plugins?: readonly Plugin[];
 }
 
 const MARK_SHORTCUTS: Readonly<Record<string, SimpleMarkName>> = {
@@ -192,7 +193,8 @@ export class TextEditor {
 					...createMarkKeymap(this.schema)
 				}),
 				keymap(structureKeys),
-				keymap(baseKeymap)
+				keymap(baseKeymap),
+				...(options.plugins ?? [])
 			]
 		});
 		const formulaAllowance = new FormulaAllowance();

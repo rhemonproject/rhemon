@@ -39,6 +39,10 @@
 	const isTitle = $derived(row.level === 1);
 	const title = $derived(toPlainText(content).trim() || m.simple_heading_untitled());
 	const labelCitation = $derived(createCitationLabeler(simple.session.document));
+	const placeholder = $derived(
+		simple.session.templateHints.describe(row.id) ??
+			(isTitle ? m.simple_title_placeholder() : m.simple_heading_placeholder())
+	);
 
 	function listActions(): ActionMenuEntry[] {
 		const { sectionId } = row;
@@ -66,7 +70,7 @@
 			target={{ id: row.id }}
 			class="heading-{row.level}"
 			label={isTitle ? m.simple_title_label() : m.simple_heading_label({ level: row.level })}
-			placeholder={isTitle ? m.simple_title_placeholder() : m.simple_heading_placeholder()}
+			{placeholder}
 			empty={!hasInlineContent(content)}
 		>
 			<StaticInlines {content} {labelCitation} />

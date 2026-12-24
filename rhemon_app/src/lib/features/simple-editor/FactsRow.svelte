@@ -53,7 +53,9 @@
 								target={{ id: row.id, fact: { entryId: fact.id, part } }}
 								class="fact-{part}"
 								label={label()}
-								placeholder={label()}
+								placeholder={(part === 'value'
+									? session.templateHints.describe(fact.id)
+									: undefined) ?? label()}
 								empty={!hasInlineContent(fact[part])}
 							>
 								<StaticInlines content={fact[part]} {labelCitation} />

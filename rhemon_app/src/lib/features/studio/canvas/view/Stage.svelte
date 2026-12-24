@@ -6,9 +6,12 @@
 	import ProfileView from '#lib/features/profiles/ProfileView.svelte';
 	import type { MediaProblemResolver, MediaResolver } from '#lib/features/reader/media.ts';
 	import type { StudioFormulas } from '../../formulas/studio-formulas.svelte.ts';
+	import { listHintPlacements } from '../../templates/hint-targets.ts';
+	import type { HintLookup } from '../../templates/template-hints.ts';
 	import type { ArtboardTheme } from '../../session/studio-session.svelte.ts';
 	import type { CanvasEditor } from '../canvas-editor.svelte.ts';
 	import { measureStage, NODE_ID_ATTRIBUTE } from '../measure.ts';
+	import { markHints } from './hint-marks.ts';
 
 	interface Props {
 		editor: CanvasEditor;
@@ -18,10 +21,19 @@
 		theme: ArtboardTheme;
 		language: string | undefined;
 		profile: PublicProfile | undefined;
+		hint?: HintLookup;
 	}
 
-	let { editor, resolveMedia, describeMediaProblem, formulas, theme, language, profile }: Props =
-		$props();
+	let {
+		editor,
+		resolveMedia,
+		describeMediaProblem,
+		formulas,
+		theme,
+		language,
+		profile,
+		hint = () => undefined
+	}: Props = $props();
 
 	let stage: HTMLDivElement | undefined = $state();
 
@@ -49,6 +61,11 @@
 		const observer = new ResizeObserver(measure);
 		observer.observe(frame);
 		return () => observer.disconnect();
+	});
+
+	$effect(() => {
+		if (!stage || editor.readerPreview) return;
+		return markHints(stage, listHintPlacements(editor.document, hint));
 	});
 
 	$effect(() => {

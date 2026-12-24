@@ -417,6 +417,7 @@
 			theme={session.view.artboardTheme}
 			language={session.language}
 			profile={session.profile?.header}
+			hint={session.templateHints.describe}
 		/>
 		{#if !editor.readerPreview}
 			<ColumnGridLayer {editor} />

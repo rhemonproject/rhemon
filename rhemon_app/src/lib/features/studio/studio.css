@@ -352,3 +352,25 @@
 	grid-column: 1 / -1;
 	color: var(--studio-tooltip-muted);
 }
+
+[data-studio-hint]::before {
+	content: attr(data-studio-hint);
+	color: var(--color-text-muted);
+	pointer-events: none;
+}
+
+[data-studio-hint-area] {
+	outline: 1px dashed var(--color-text-muted);
+	outline-offset: -1px;
+}
+
+[data-studio-hint-area]::before {
+	display: block;
+	padding: var(--space-4);
+}
+
+.ProseMirror[data-studio-hint]::before,
+.ProseMirror [data-studio-hint]::before {
+	float: inline-start;
+	block-size: 0;
+}

@@ -11,7 +11,10 @@ import type { TextEditRequest } from '../canvas/canvas-editor.svelte.ts';
 import { describeDocumentLimitProblem, measureContentItemBudget } from '../core/document-limits.ts';
 import type { StudioSession } from '../session/studio-session.svelte.ts';
 import { findTableCell, isTableNode } from '../table/table-model.ts';
+import { describeHintBlocks, findRootHint } from '../templates/hint-targets.ts';
+import type { HintLookup } from '../templates/template-hints.ts';
 import type { CitationLabeler } from './convert.ts';
+import { createHintPlugin } from './hint-plugin.ts';
 import { TextEditor, type TextEditorOptions, type TextEditTarget } from './text-editor.svelte.ts';
 
 export const TEXT_EDITOR_CLASS = 'studio-text-editor';
@@ -64,6 +67,16 @@ function readTarget(
 	}
 }
 
+function findEditRootHint(
+	node: DocumentNode | undefined,
+	{ id, elementId, part }: TextEditRequest,
+	hint: HintLookup
+): string | undefined {
+	if (elementId !== undefined) return part === 'value' ? hint(elementId) : undefined;
+	if (node?.type === 'heading') return hint(id);
+	return node?.type === 'text' ? findRootHint(describeHintBlocks(node.blocks), hint) : undefined;
+}
+
 export function labelCitations(document: ArticleDocument, tree: DocumentTree): CitationLabeler {
 	const numbers = numberCitedSources(document, listReadingOrder(document, tree));
 	return (citation) => {
@@ -80,11 +93,16 @@ export function openTextEditor(
 	request: TextEditRequest,
 	mount: HTMLElement,
 	returnFocus: () => void,
-	options: Pick<TextEditorOptions, 'keys' | 'onPaste' | 'onEditCitation'> = {}
+	options: Pick<TextEditorOptions, 'keys' | 'onPaste' | 'onEditCitation'> & {
+		hintOnRoot?: boolean;
+	} = {}
 ): TextEditor | undefined {
 	const { editor } = session;
-	const target = readTarget(editor.document.nodes[request.id], request);
+	const { hintOnRoot = false, ...editorOptions } = options;
+	const node = editor.document.nodes[request.id];
+	const target = readTarget(node, request);
 	if (!target) return undefined;
+	const hint = session.templateHints.describe;
 	mount.spellcheck = true;
 	mount.setAttribute('role', 'textbox');
 	mount.setAttribute('aria-multiline', String(target.kind === 'text'));
@@ -93,7 +111,13 @@ export function openTextEditor(
 		target.kind === 'fact' ? FACT_LABELS[target.part]() : TARGET_LABELS[target.kind]
 	);
 	const textEditor = new TextEditor({
-		...options,
+		...editorOptions,
+		plugins: [
+			createHintPlugin({
+				blocks: hint,
+				root: hintOnRoot ? findEditRootHint(node, request, hint) : undefined
+			})
+		],
 		mount,
 		target,
 		labelCitation: labelCitations(editor.document, editor.tree),
