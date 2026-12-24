@@ -41,7 +41,6 @@
 		inset: 0;
 		z-index: var(--studio-layer-overlay);
 		overflow: hidden;
-		opacity: var(--studio-column-grid-opacity);
 		pointer-events: none;
 	}
 
@@ -49,9 +48,9 @@
 		position: absolute;
 		background-color: var(--studio-column-grid);
 		box-shadow:
-			inset 1px 0 var(--studio-guide),
-			inset -1px 0 var(--studio-guide),
-			-1px 0 var(--studio-guide-halo),
-			1px 0 var(--studio-guide-halo);
+			inset 1px 0 var(--studio-column-grid-line),
+			inset -1px 0 var(--studio-column-grid-line),
+			-1px 0 var(--studio-column-grid-halo),
+			1px 0 var(--studio-column-grid-halo);
 	}
 </style>
