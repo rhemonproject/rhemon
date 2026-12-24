@@ -29,6 +29,7 @@ mod structure;
 mod style_presets;
 mod styles;
 mod tables;
+mod templates;
 mod tree_depth;
 mod unknown_content;
 mod unknown_isolation;
