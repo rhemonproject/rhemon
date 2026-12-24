@@ -254,6 +254,10 @@
 		flex: none;
 	}
 
+	.breakpoints :global(.segment) {
+		flex: none;
+	}
+
 	.zoom {
 		display: flex;
 		align-items: center;
