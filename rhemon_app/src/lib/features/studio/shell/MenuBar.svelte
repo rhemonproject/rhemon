@@ -2,6 +2,8 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import Eye from '@lucide/svelte/icons/eye';
+	import PanelLeft from '@lucide/svelte/icons/panel-left';
+	import PanelRight from '@lucide/svelte/icons/panel-right';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { resolveArticlePath } from '#lib/features/articles/address.ts';
@@ -12,10 +14,13 @@
 	import Segmented from '../ui/Segmented.svelte';
 	import AccountButton from './AccountButton.svelte';
 	import BrandMark from './BrandMark.svelte';
+	import CommandButton from './CommandButton.svelte';
 	import DocumentTitle from './DocumentTitle.svelte';
 	import { createMenus } from './menus.ts';
 	import PublishButton from './PublishButton.svelte';
 	import { switchEditor } from './switch-editor.ts';
+
+	let { drawers = false }: { drawers?: boolean } = $props();
 
 	const session = getStudioSession();
 	const { editor, commands } = session;
@@ -169,6 +174,9 @@
 				{/each}
 			</div>
 		</nav>
+		{#if drawers}
+			<CommandButton id="toggle-left-panel" icon={PanelLeft} toggle />
+		{/if}
 	</div>
 
 	<div class="document">
@@ -176,6 +184,9 @@
 	</div>
 
 	<div class="end">
+		{#if drawers}
+			<CommandButton id="toggle-inspector" icon={PanelRight} toggle />
+		{/if}
 		<div class="surfaces">
 			<Segmented
 				label={m.studio_mode_label()}
@@ -198,7 +209,7 @@
 			onclick={() => commands.run('toggle-reader-preview')}
 		>
 			<Eye class="studio-icon" aria-hidden="true" />
-			{m.studio_menubar_preview()}
+			<span class={{ 'visually-hidden': drawers }}>{m.studio_menubar_preview()}</span>
 		</button>
 		<span class="divider" aria-hidden="true"></span>
 		<PublishButton />

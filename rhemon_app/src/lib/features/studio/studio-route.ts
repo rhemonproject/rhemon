@@ -2,6 +2,7 @@
 
 export const STUDIO_PATH = '/studio';
 export const EDIT_PATH = '/edit';
+const PROFILE_PATH = `${STUDIO_PATH}/drafts/profile`;
 
 function isWithin(path: string, pathname: string): boolean {
 	return pathname === path || pathname.startsWith(`${path}/`);
@@ -29,4 +30,9 @@ export function isEditorPath(pathname: string): boolean {
 
 export function toEditPath(studioPath: string): string {
 	return studioPath.replace(STUDIO_PATH, EDIT_PATH);
+}
+
+export function findSimpleEditorPath(pathname: string, search: string): string | undefined {
+	if (!isStudioPath(pathname) || decodePath(pathname) === PROFILE_PATH) return undefined;
+	return toEditPath(`${pathname}${search}`);
 }

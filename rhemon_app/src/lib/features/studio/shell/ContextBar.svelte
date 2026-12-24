@@ -114,7 +114,9 @@
 		padding-inline: var(--studio-gap-4);
 		border-block-end: 1px solid var(--studio-border);
 		background-color: var(--studio-chrome);
-		overflow: hidden;
+		overflow-x: auto;
+		overflow-y: hidden;
+		scrollbar-width: thin;
 	}
 
 	.cluster {

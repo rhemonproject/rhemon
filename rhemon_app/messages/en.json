@@ -2260,6 +2260,7 @@
 	"revision_summary_removed": "Summary removed",
 	"screen_size_home": "Back to Rhemon",
 	"screen_size_kept": "Your changes are kept. Make the window wider to continue editing.",
+	"screen_size_simple_editor": "Open in the Simple editor",
 	"screen_size_text": "Studio needs a window at least 1024 pixels wide at the standard text size. Make the window wider, or reduce the zoom level or text size. You can read every article on any screen.",
 	"screen_size_title": "Studio needs a larger screen",
 	"search_browse_recent": "Browse recently updated articles",

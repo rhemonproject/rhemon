@@ -91,6 +91,7 @@
 	--studio-layer-overlay: 2;
 	--studio-layer-rulers: 3;
 	--studio-layer-chrome: 10;
+	--studio-layer-drawer: 20;
 	--studio-layer-menu: 50;
 	--studio-layer-tooltip: 60;
 
@@ -157,7 +158,7 @@
 	--studio-action: var(--studio-ref-action);
 	--studio-action-hover: var(--studio-ref-action-hover-light);
 	--studio-on-action: var(--studio-ref-on-action);
-	--studio-action-unavailable: color-mix(in oklch, var(--studio-action) 55%, var(--studio-chrome));
+	--studio-action-unavailable: color-mix(in srgb, var(--studio-action) 60%, var(--studio-chrome));
 	--studio-info: var(--studio-ref-blue-light);
 	--studio-warning: var(--studio-ref-warning-light);
 	--studio-warning-surface: color-mix(in oklch, var(--studio-warning) 8%, var(--studio-panel));
@@ -168,6 +169,7 @@
 	--studio-tooltip-text: var(--studio-ref-neutral-97);
 	--studio-tooltip-muted: var(--studio-ref-neutral-79);
 	--studio-shadow-menu: 0 8px 24px oklch(0% 0 0 / 0.14), 0 0 0 1px var(--studio-border-strong);
+	--studio-shadow-drawer: 0 0 24px oklch(0% 0 0 / 0.16);
 
 	color: var(--studio-text);
 	background-color: var(--studio-app);
@@ -241,6 +243,7 @@
 	--studio-tooltip-text: var(--studio-ref-neutral-95);
 	--studio-tooltip-muted: var(--studio-ref-neutral-79);
 	--studio-shadow-menu: 0 8px 24px oklch(0% 0 0 / 0.32), 0 0 0 1px var(--studio-border-strong);
+	--studio-shadow-drawer: 0 0 24px oklch(0% 0 0 / 0.4);
 	color-scheme: dark;
 }
 

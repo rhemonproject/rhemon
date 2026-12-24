@@ -5,6 +5,7 @@
 	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
 	import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
 	import { onMount } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import StudioCanvas from '../canvas/view/StudioCanvas.svelte';
 	import { listenForClipboardEvents } from '../clipboard/clipboard-events.ts';
 	import { refuseFileDrop } from '../media/media-transfer.ts';
@@ -33,6 +34,33 @@
 	const { commands, drawing, interaction } = session;
 	const elementCount = $derived(Object.keys(session.editor.store.committedDocument.nodes).length);
 
+	const DRAWER_QUERY = 'max-width: 74.99rem';
+	const drawers = new MediaQuery(DRAWER_QUERY);
+	let drawerMode: boolean | undefined;
+
+	$effect(() => {
+		const narrow = drawers.current;
+		if (narrow === drawerMode) return;
+		if (drawerMode !== undefined || narrow) {
+			session.panels.leftOpen = !narrow;
+			session.panels.inspectorOpen = !narrow;
+		}
+		drawerMode = narrow;
+	});
+
+	function closeDrawerAround(target: EventTarget | null): boolean {
+		if (!drawers.current || !(target instanceof Element)) return false;
+		if (target.closest('.left-panel')) {
+			session.panels.leftOpen = false;
+			return true;
+		}
+		if (target.closest('.inspector-panel')) {
+			session.panels.inspectorOpen = false;
+			return true;
+		}
+		return false;
+	}
+
 	onMount(() => {
 		session.restoreTheme();
 		session.restorePreferences();
@@ -57,6 +85,10 @@
 			return;
 		}
 		if (event.key === 'Enter' && isActivatable(event.target)) return;
+		if (event.key === 'Escape' && closeDrawerAround(event.target)) {
+			event.preventDefault();
+			return;
+		}
 		if (event.key === 'Escape' && interaction.cancel()) {
 			event.preventDefault();
 			return;
@@ -104,10 +136,10 @@
 	style:--left-width="{session.panels.leftOpen ? session.panels.leftWidth : 0}px"
 	style:--inspector-width="{session.panels.inspectorOpen ? session.panels.inspectorWidth : 0}px"
 >
-	<MenuBar />
+	<MenuBar drawers={drawers.current} />
 	<ContextBar />
 	<AlphaNotice {elementCount} />
-	<div class="workbench">
+	<div class={['workbench', { drawers: drawers.current }]}>
 		<ToolRail />
 		{#if session.panels.leftOpen}
 			<LeftPanel />
@@ -116,7 +148,7 @@
 		{/if}
 		<main class="workspace" aria-label={m.studio_shell_workspace()}>
 			<StudioCanvas />
-			{#if !session.panels.leftOpen}
+			{#if !session.panels.leftOpen && !drawers.current}
 				<div class="reopen start">
 					<IconButton
 						icon={PanelLeftOpen}
@@ -128,7 +160,7 @@
 					/>
 				</div>
 			{/if}
-			{#if !session.panels.inspectorOpen}
+			{#if !session.panels.inspectorOpen && !drawers.current}
 				<div class="reopen end">
 					<IconButton
 						icon={PanelRightOpen}
@@ -191,12 +223,35 @@
 	}
 
 	.workbench {
+		position: relative;
 		display: grid;
 		grid-template-columns:
 			var(--studio-toolrail-width) var(--left-width) minmax(0, 1fr)
 			var(--inspector-width);
 		grid-template-rows: minmax(0, 1fr);
 		min-block-size: 0;
+	}
+
+	.drawers {
+		grid-template-columns: var(--studio-toolrail-width) 0 minmax(0, 1fr) 0;
+	}
+
+	.drawers > :global(.left-panel),
+	.drawers > :global(.inspector-panel) {
+		position: absolute;
+		inset-block: 0;
+		z-index: var(--studio-layer-drawer);
+		box-shadow: var(--studio-shadow-drawer);
+	}
+
+	.drawers > :global(.left-panel) {
+		inset-inline-start: var(--studio-toolrail-width);
+		inline-size: var(--left-width);
+	}
+
+	.drawers > :global(.inspector-panel) {
+		inset-inline-end: 0;
+		inline-size: var(--inspector-width);
 	}
 
 	.workspace {

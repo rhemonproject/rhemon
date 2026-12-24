@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { focusElement } from '#lib/features/auth/focus.ts';
+	import { findSimpleEditorPath } from '#lib/features/studio/studio-route.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
 
@@ -10,6 +12,8 @@
 
 	const roomy = new MediaQuery('min-width: 64rem');
 	const titleId = $props.id();
+
+	const simpleEditorPath = $derived(findSimpleEditorPath(page.url.pathname, page.url.search));
 
 	let started = $state(roomy.current);
 	let heading = $state<HTMLElement>();
@@ -36,7 +40,13 @@
 			{#if started}
 				<p>{m.screen_size_kept()}</p>
 			{/if}
-			<a href={resolve('/')}>{m.screen_size_home()}</a>
+			<div class="links">
+				{#if simpleEditorPath}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+					<a href={simpleEditorPath}>{m.screen_size_simple_editor()}</a>
+				{/if}
+				<a href={resolve('/')}>{m.screen_size_home()}</a>
+			</div>
 		</div>
 	</main>
 {/if}
@@ -78,8 +88,13 @@
 		color: var(--color-text-muted);
 	}
 
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-4);
+	}
+
 	a {
-		justify-self: start;
 		color: var(--color-accent);
 	}
 </style>

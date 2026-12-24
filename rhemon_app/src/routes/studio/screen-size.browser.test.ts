@@ -3,7 +3,10 @@
 import { createRawSnippet, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
+import { page as pageState } from '$app/state';
 import StudioLayout from './+layout.svelte';
+
+vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
 
 const VIEWPORT_HEIGHT = 700;
 const NARROW_WIDTH = 1000;
@@ -13,9 +16,12 @@ const NOTICE_TITLE = 'Studio needs a larger screen';
 
 let mounted: Record<string, unknown> | undefined;
 
+const READER_URL = pageState.url;
+
 afterEach(async () => {
 	if (mounted) await unmount(mounted);
 	mounted = undefined;
+	Object.assign(pageState, { url: READER_URL });
 });
 
 async function openStudio(width: number): Promise<void> {
@@ -69,5 +75,24 @@ describe('the Studio screen size notice', () => {
 
 		await vi.waitFor(() => expect(findNoticeHeading()).toBeNull());
 		expect(editor?.closest('[inert]')).toBeNull();
+	});
+
+	it('offers the same document in the Simple editor', async () => {
+		Object.assign(pageState, { url: new URL('https://rhemon.example/studio/article-1?x=1') });
+		await openStudio(NARROW_WIDTH);
+
+		await expect
+			.element(page.getByRole('link', { name: 'Open in the Simple editor' }))
+			.toHaveAttribute('href', '/edit/article-1?x=1');
+	});
+
+	it('offers no Simple editor for the profile page', async () => {
+		Object.assign(pageState, { url: new URL('https://rhemon.example/studio/drafts/profile') });
+		await openStudio(NARROW_WIDTH);
+
+		await vi.waitFor(() => expect(findNoticeHeading()).not.toBeNull());
+		expect(page.getByRole('link', { name: 'Open in the Simple editor' }).elements()).toHaveLength(
+			0
+		);
 	});
 });

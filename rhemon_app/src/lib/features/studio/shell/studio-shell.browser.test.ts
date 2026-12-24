@@ -156,3 +156,29 @@ describe('announcements', () => {
 			.toBeVisible();
 	});
 });
+
+describe('narrow windows', () => {
+	const NARROW_WIDTH = 1100;
+	const inspector = page.getByRole('complementary', { name: 'Inspector' });
+
+	it('turns the panels into drawers that open from the title bar', async () => {
+		await page.viewport(NARROW_WIDTH, 800);
+		await expect.element(inspector).not.toBeInTheDocument();
+
+		const toggle = page.getByRole('button', { name: 'Inspector', exact: true });
+		await expect.element(toggle).toHaveAttribute('aria-pressed', 'false');
+		(toggle.element() as HTMLElement).click();
+		await expect.element(inspector).toBeVisible();
+		await expect.element(toggle).toHaveAttribute('aria-pressed', 'true');
+		expect(getComputedStyle(inspector.element()).position).toBe('absolute');
+
+		inspector.element().querySelector<HTMLElement>('[role="tab"]')?.focus();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(inspector).not.toBeInTheDocument();
+
+		await page.viewport(WINDOW_WIDTH, 800);
+		await expect.element(inspector).toBeVisible();
+		expect(getComputedStyle(inspector.element()).position).toBe('relative');
+		expect(page.getByRole('button', { name: 'Inspector', exact: true }).elements()).toHaveLength(0);
+	});
+});
