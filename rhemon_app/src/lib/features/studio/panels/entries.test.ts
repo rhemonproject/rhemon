@@ -88,6 +88,25 @@ describe('listLayerRows', () => {
 		expect(root).toMatchObject({ label: 'Granite', typeLabel: 'Profile', uneditable: true });
 	});
 
+	it('labels containers with empty headings like the document and the section', () => {
+		const nodes = {
+			...document.nodes,
+			title: { type: 'heading', content: [] },
+			'history-heading': { type: 'heading', content: [] }
+		};
+		const untitled = { ...document, nodes };
+		const rows = listLayerRows(untitled, buildDocumentTree(untitled), 'canvas', {
+			...READING,
+			collapsed: new Set(),
+			query: ''
+		});
+		const byId = new Map(rows.map((row) => [row.id, row]));
+
+		expect(byId.get('article')).toMatchObject({ label: 'Untitled', typeLabel: 'Article' });
+		expect(byId.get('title')?.label).toBe('Title');
+		expect(byId.get('history')?.label).toBe('Section');
+	});
+
 	it('hides the descendants of collapsed containers', () => {
 		const rows = listLayerRows(document, tree, 'canvas', {
 			...READING,

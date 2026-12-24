@@ -59,9 +59,14 @@ const HEADING_ICONS: Readonly<Record<HeadingLevel, ElementIcon>> = {
 };
 
 function describeContainer(document: ArticleDocument, tree: DocumentTree, id: NodeId): string {
+	const node = document.nodes[id];
 	const headingId = findSectionHeading(document, tree, id);
-	if (headingId === undefined) return describeNode(document.nodes[id]);
-	return describeNode(document.nodes[headingId]);
+	if (headingId !== undefined) {
+		const heading = document.nodes[headingId];
+		const text = resolveElement(heading).describe(heading, document);
+		if (text) return text;
+	}
+	return node.type === 'article' ? m.studio_untitled() : describeNode(node);
 }
 
 export function readLayerName(document: ArticleDocument, id: NodeId): string | undefined {
