@@ -17,6 +17,6 @@
 {#key data.id}
 	<StudioLoader
 		host={SIMPLE_HOST}
-		target={{ kind: 'new', id: data.id, translation: data.translation }}
+		target={{ kind: 'new', id: data.id, translation: data.translation, template: data.template }}
 	/>
 {/key}

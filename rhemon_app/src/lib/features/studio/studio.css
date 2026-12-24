@@ -82,8 +82,11 @@
 
 	--studio-start-navigation-width: 13rem;
 	--studio-start-content-width: 64rem;
-	--studio-start-card-width: 10rem;
-	--studio-start-card-icon-size: 1.75rem;
+	--studio-start-card-width: 15rem;
+	--studio-start-card-icon-size: 1.25rem;
+	--studio-start-card-symbol-size: 2.5rem;
+	--studio-start-template-width: 8rem;
+	--studio-start-language-width: 14rem;
 	--studio-start-search-width: 20rem;
 	--studio-start-text-width: 36rem;
 

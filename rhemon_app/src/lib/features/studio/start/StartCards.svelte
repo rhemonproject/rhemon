@@ -1,7 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import FilePlus from '@lucide/svelte/icons/file-plus';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import Languages from '@lucide/svelte/icons/languages';
 	import UserRound from '@lucide/svelte/icons/user-round';
@@ -25,13 +24,6 @@
 	}
 
 	const CARDS: readonly Card[] = [
-		{
-			id: 'blank',
-			label: m.studio_start_blank(),
-			detail: m.studio_start_blank_detail(),
-			icon: FilePlus,
-			href: resolve('/studio/drafts/new')
-		},
 		{
 			id: 'profile',
 			label: m.studio_document_kind_profile(),
@@ -72,18 +64,20 @@
 </ul>
 
 {#snippet content(card: Card)}
-	<span class={['preview', card.id]} aria-hidden="true">
+	<span class="symbol" aria-hidden="true">
 		<card.icon class="studio-icon" />
 	</span>
-	<span class="label">{card.label}</span>
-	<span class="detail">{card.detail}</span>
+	<span class="text">
+		<span class="label">{card.label}</span>
+		<span class="detail">{card.detail}</span>
+	</span>
 {/snippet}
 
 <style>
 	.cards {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(var(--studio-start-card-width), 1fr));
-		gap: var(--studio-gap-5);
+		gap: var(--studio-gap-4);
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -91,46 +85,47 @@
 
 	.card {
 		display: flex;
-		flex-direction: column;
-		gap: var(--studio-gap-2);
+		align-items: flex-start;
+		gap: var(--studio-gap-4);
 		inline-size: 100%;
 		block-size: 100%;
-		padding: var(--studio-gap-3) var(--studio-gap-3) var(--studio-gap-5);
+		padding: var(--studio-gap-4);
+		border: 1px solid var(--studio-border);
 		border-radius: var(--studio-radius-lg);
+		background-color: var(--studio-raised);
 		color: var(--studio-text);
 		text-align: start;
 		text-decoration: none;
-		transition: background-color var(--studio-duration) var(--studio-easing);
+		transition:
+			background-color var(--studio-duration) var(--studio-easing),
+			border-color var(--studio-duration) var(--studio-easing);
 	}
 
 	.card:hover {
+		border-color: var(--studio-border-strong);
 		background-color: var(--studio-hover);
 	}
 
-	.preview {
+	.symbol {
 		display: grid;
+		flex: none;
 		place-items: center;
-		aspect-ratio: 4 / 3;
-		margin-block-end: var(--studio-gap-3);
-		border: 1px solid var(--studio-border);
+		inline-size: var(--studio-start-card-symbol-size);
+		block-size: var(--studio-start-card-symbol-size);
 		border-radius: var(--studio-radius);
 		background-color: var(--studio-workspace);
-		color: var(--studio-text-subtle);
+		color: var(--studio-text-muted);
 	}
 
-	.preview.blank {
-		background-color: var(--studio-raised);
-	}
-
-	.preview :global(.studio-icon) {
+	.symbol :global(.studio-icon) {
 		inline-size: var(--studio-start-card-icon-size);
 		block-size: var(--studio-start-card-icon-size);
 		stroke-width: var(--studio-icon-stroke);
 	}
 
-	.card:hover .preview {
-		border-color: var(--studio-border-strong);
-		color: var(--studio-text-muted);
+	.text {
+		display: grid;
+		gap: var(--studio-gap-1);
 	}
 
 	.label {

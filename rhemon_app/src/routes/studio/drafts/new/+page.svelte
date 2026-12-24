@@ -14,5 +14,7 @@
 </svelte:head>
 
 {#key data.id}
-	<StudioLoader target={{ kind: 'new', id: data.id, translation: data.translation }} />
+	<StudioLoader
+		target={{ kind: 'new', id: data.id, translation: data.translation, template: data.template }}
+	/>
 {/key}

@@ -18,6 +18,7 @@
 	import BrandMark from './shell/BrandMark.svelte';
 	import DocumentTable from './start/DocumentTable.svelte';
 	import StartCards from './start/StartCards.svelte';
+	import TemplatePicker from './start/TemplatePicker.svelte';
 	import {
 		combineDocuments,
 		describeDraftDocument,
@@ -127,15 +128,15 @@
 
 	<main class="content">
 		<section class="new" aria-labelledby="{headingId}-new">
-			<h1 id="{headingId}-new">{m.studio_menu_new_article()}</h1>
+			<TemplatePicker headingId="{headingId}-new" />
+		</section>
+
+		<section class="more" aria-labelledby="{headingId}-more">
+			<h2 id="{headingId}-more">{m.studio_start_more()}</h2>
 			<StartCards
 				onopenarticle={() => (dialog = 'open')}
 				ontranslate={() => (dialog = 'translate')}
 			/>
-			<aside class="templates" aria-labelledby="{headingId}-templates">
-				<h2 id="{headingId}-templates">{m.studio_start_templates_title()}</h2>
-				<p>{m.studio_start_templates_text()}</p>
-			</aside>
 		</section>
 
 		<section class="documents" aria-labelledby="{headingId}-documents" aria-busy={!listing}>
@@ -270,26 +271,12 @@
 		max-inline-size: var(--studio-start-content-width);
 	}
 
-	h1,
 	h2 {
 		margin: 0;
 		font-size: var(--studio-font-size-lg);
 		font-weight: var(--font-weight-semibold);
 	}
 
-	.templates {
-		display: grid;
-		gap: var(--studio-gap-2);
-		padding: var(--studio-gap-5) var(--studio-gap-6);
-		border: 1px dashed var(--studio-border-strong);
-		border-radius: var(--studio-radius-lg);
-	}
-
-	.templates h2 {
-		font-size: var(--studio-font-size);
-	}
-
-	.templates p,
 	.note {
 		margin: 0;
 		color: var(--studio-text-muted);

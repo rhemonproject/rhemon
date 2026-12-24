@@ -6,6 +6,7 @@ import type { ArticleDocument, NodeId } from '#lib/features/documents/types.ts';
 import { instantiateTemplate } from './instantiate.ts';
 import {
 	ARTICLE_TEMPLATES,
+	describeTemplateHint,
 	selectTemplateEdition,
 	TEMPLATE_LANGUAGES,
 	type ArticleTemplate
@@ -155,7 +156,7 @@ describe('article templates', () => {
 		expect(instance.hints.size).toBe(Object.keys(hints).length);
 		for (const [id, hint] of instance.hints) {
 			expect(targets).toContain(id);
-			expect(serialized).not.toContain(hint());
+			expect(serialized).not.toContain(describeTemplateHint(hint));
 		}
 		expect([...instance.hints.values()]).toEqual(Object.values(hints));
 	});

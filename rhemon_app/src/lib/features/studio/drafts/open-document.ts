@@ -5,7 +5,7 @@ import type { PublishedArticle } from '#lib/features/articles/api.ts';
 import type { Account } from '#lib/features/auth/api.ts';
 import { DEFAULT_TEXT_KIND } from '#lib/features/articles/text-kind.ts';
 import { isSupportedSchema } from '#lib/features/documents/schema.ts';
-import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import type { ArticleDocument, NodeId } from '#lib/features/documents/types.ts';
 import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
 import {
 	readDraftTarget,
@@ -35,6 +35,8 @@ import {
 	type SaveAttempt
 } from './local-drafts.ts';
 import type { DocumentType } from './new-document.ts';
+import type { TemplateHint } from '../templates/registry.ts';
+import type { TemplateStart } from '../templates/template-start.ts';
 import { isSameDocument } from './same-document.ts';
 
 export interface NewTranslation {
@@ -45,7 +47,7 @@ export interface NewTranslation {
 export type StudioTarget =
 	| { kind: 'article'; article: PublishedArticle }
 	| { kind: 'draft'; draftId: string }
-	| { kind: 'new'; id: string; translation?: NewTranslation }
+	| { kind: 'new'; id: string; translation?: NewTranslation; template?: TemplateStart }
 	| { kind: 'profile' };
 
 export interface StudioOpening {
@@ -53,6 +55,7 @@ export interface StudioOpening {
 	profile: OwnProfileDocument | null;
 	document: ArticleDocument;
 	start: SyncStart;
+	hints?: ReadonlyMap<NodeId, TemplateHint>;
 }
 
 export type OpenResult =
@@ -132,12 +135,12 @@ function documentKey(target: StudioTarget): string {
 	}
 }
 
-function describeNewArticle(translation?: NewTranslation): DraftTarget {
+function describeNewArticle(translation?: NewTranslation, template?: TemplateStart): DraftTarget {
 	if (!translation) {
 		return {
 			kind: 'new',
 			slug: null,
-			language: UNDETERMINED_LANGUAGE,
+			language: template?.language ?? UNDETERMINED_LANGUAGE,
 			textKind: DEFAULT_TEXT_KIND
 		};
 	}
@@ -177,7 +180,7 @@ function initialTarget(target: StudioTarget, profile: OwnProfileDocument | null)
 				language: profile?.language ?? UNDETERMINED_LANGUAGE
 			};
 		case 'new':
-			return describeNewArticle(target.translation);
+			return describeNewArticle(target.translation, target.template);
 		case 'draft':
 			return describeNewArticle();
 	}
@@ -351,15 +354,18 @@ async function openForAccount(
 	if (pending && recovery.kind === 'conflict') {
 		return openPending(pending, null, null, { kind: 'conflict', draft: recovery.draft });
 	}
+	const template = !server && target.kind === 'new' ? target.template : undefined;
 	return {
 		kind: 'ready',
 		opening: {
 			article,
 			profile,
+			hints: template?.hints,
 			document:
 				server?.document ??
 				findPublishedDocument(target) ??
 				profile?.document ??
+				template?.document ??
 				services.createDocument(target.kind === 'profile' ? 'profile' : 'article'),
 			start: {
 				...base,

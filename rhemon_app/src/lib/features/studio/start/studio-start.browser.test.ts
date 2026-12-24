@@ -101,7 +101,8 @@ describe('the Studio start page', () => {
 		await expect.element(page.getByText(/Nothing here yet/)).toBeVisible();
 		await page.getByRole('button', { name: 'Drafts' }).click();
 		await expect.element(page.getByText(/No drafts yet/)).toBeVisible();
-		await expect.element(page.getByText('Templates', { exact: true })).toBeVisible();
+		const templates = page.getByRole('list', { name: 'Templates' });
+		await expect.element(templates.getByRole('link', { name: /^Blank/ })).toBeVisible();
 	});
 
 	it('keeps drafts visible when published articles cannot be loaded', async () => {
