@@ -17,6 +17,8 @@
 
 	let changing = $state<'language' | 'address' | undefined>();
 
+	const pathSegments = $derived(resolveArticlePath(address).split(/(?<=\/)/));
+
 	function close() {
 		changing = undefined;
 	}
@@ -35,7 +37,9 @@
 </FieldRow>
 <FieldRow label={m.studio_publish_field_address()}>
 	<div class="value">
-		<span>{resolveArticlePath(address)}</span>
+		<span>
+			{#each pathSegments as segment, index (index)}{segment}<wbr />{/each}
+		</span>
 		{#if address.hasLanguage}
 			<ActionButton
 				aria-label={m.studio_inspector_change_address()}
@@ -66,7 +70,7 @@
 
 	span {
 		min-inline-size: 0;
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
 	}
 
 	.note {
