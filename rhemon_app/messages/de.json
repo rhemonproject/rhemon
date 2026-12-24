@@ -3133,6 +3133,7 @@
 	"studio_diagnostic_covers_elements": "{element} ist über den eigenen Rahmen hinausgewachsen und überdeckt Elemente darunter: {count}.",
 	"studio_diagnostic_empty_fact": "Die Kurzfakten haben einen leeren Eintrag.",
 	"studio_diagnostic_empty_fact_values": "Kurzfakten ohne Wert: {labels}.",
+	"studio_diagnostic_empty_group": "Diese Gruppe ist leer und hinterlässt im veröffentlichten Artikel eine leere Fläche.",
 	"studio_diagnostic_empty_formula": "Leere Formel.",
 	"studio_diagnostic_empty_heading": "Leere Überschrift.",
 	"studio_diagnostic_empty_section": "Der Abschnitt „{title}“ hat noch keinen Text.",

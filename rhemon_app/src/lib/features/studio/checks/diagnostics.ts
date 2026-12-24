@@ -226,16 +226,48 @@ function describeEmptySection({ document, tree }: CheckContext, sectionId: NodeI
 	};
 }
 
+function isEmptyGroup({ document, tree }: CheckContext, nodeId: NodeId): boolean {
+	return (
+		document.nodes[nodeId].type === 'group' &&
+		(tree.children.get(nodeId) ?? []).every((childId) => isEmptyGroup({ document, tree }, childId))
+	);
+}
+
+function listEmptyGroups(context: CheckContext): Set<NodeId> {
+	const { tree } = context;
+	const empty = new Set<NodeId>();
+	const visit = (nodeId: NodeId) => {
+		if (isEmptyGroup(context, nodeId)) {
+			empty.add(nodeId);
+			return;
+		}
+		for (const childId of tree.children.get(nodeId) ?? []) visit(childId);
+	};
+	if (tree.root !== undefined) visit(tree.root);
+	return empty;
+}
+
 function checkContent(context: CheckContext): Diagnostic[] {
 	const { document, tree } = context;
 	const titleId = tree.root === undefined ? undefined : tree.children.get(tree.root)?.[0];
 	const emptySections = new Set(listEmptySections(context));
+	const emptyGroups = listEmptyGroups(context);
 	const withinEmptySections = new Set(
 		[...emptySections].flatMap((sectionId) => listDescendants(tree, sectionId))
 	);
 	return tree.order.flatMap((nodeId): Diagnostic[] => {
 		const node = document.nodes[nodeId];
 		if (emptySections.has(nodeId)) return [describeEmptySection(context, nodeId)];
+		if (emptyGroups.has(nodeId)) {
+			return [
+				{
+					id: `empty-group:${nodeId}`,
+					severity: 'info',
+					nodeId,
+					message: m.studio_diagnostic_empty_group()
+				}
+			];
+		}
 		if (!isKnownNode(node)) {
 			return [
 				{

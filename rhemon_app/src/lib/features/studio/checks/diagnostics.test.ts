@@ -234,6 +234,36 @@ describe('checkDocument', () => {
 		]);
 	});
 
+	it('notes empty groups once at their outermost level', () => {
+		const document = createDocument({
+			area: { type: 'group', children: [], frames: frame(0, 300) },
+			outer: { type: 'group', children: ['inner'], frames: frame(0, 500) },
+			inner: { type: 'group', children: [] },
+			filled: { type: 'group', children: ['filled-text'], frames: frame(0, 700) },
+			'filled-text': {
+				type: 'text',
+				blocks: [{ id: 'filled-paragraph', type: 'paragraph', content: text('Granite') }]
+			}
+		});
+
+		document.nodes.article.children = ['title', 'body', 'area', 'outer', 'filled'];
+
+		expect(
+			checkDocument(document).map(({ id, severity, message }) => [id, severity, message])
+		).toEqual([
+			[
+				'empty-group:area',
+				'info',
+				'This group is empty and leaves a blank area in the published article.'
+			],
+			[
+				'empty-group:outer',
+				'info',
+				'This group is empty and leaves a blank area in the published article.'
+			]
+		]);
+	});
+
 	it('notes empty sections once instead of every empty text in them', () => {
 		const paragraph = (id: string, value: string) => ({
 			type: 'text',

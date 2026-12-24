@@ -3133,6 +3133,7 @@
 	"studio_diagnostic_covers_elements": "{element} has grown beyond its frame and covers elements below it: {count}.",
 	"studio_diagnostic_empty_fact": "Key facts have an empty entry.",
 	"studio_diagnostic_empty_fact_values": "Key facts without a value: {labels}.",
+	"studio_diagnostic_empty_group": "This group is empty and leaves a blank area in the published article.",
 	"studio_diagnostic_empty_formula": "Empty formula.",
 	"studio_diagnostic_empty_heading": "Empty heading.",
 	"studio_diagnostic_empty_section": "The section “{title}” has no text yet.",
