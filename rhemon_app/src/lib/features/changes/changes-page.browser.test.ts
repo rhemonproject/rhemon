@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import {
 	closePage,
 	listVisibleControls,
@@ -13,9 +13,12 @@ import { createChange, createChangeArticle, PARENT_ID, REVISION_ID } from '#lib/
 import ContributionsPage from '../../../routes/@[username]/contributions/+page.svelte';
 import ChangesPage from '../../../routes/changes/+page.svelte';
 import type { Change } from './api.ts';
+import { CHANGE_KINDS } from './kinds.ts';
 import type { ChangesPageData } from './load.ts';
 
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
+
+const MINIMUM_CONTRAST = 4.5;
 
 const LONG_WORD = 'Pneumonoultramicroscopicsilicovolcanoconiosis'.repeat(2);
 
@@ -63,6 +66,46 @@ function createEntries(): Change[] {
 			revision: { ...createChange().revision!, restoredFromRevisionId: PARENT_ID, id: REVISION_ID }
 		})
 	];
+}
+
+function toChannels(color: string): number[] {
+	const numbers = color.match(/-?[\d.]+/g)?.map(Number) ?? [];
+	const channels = color.startsWith('color(')
+		? numbers.slice(0, 3).map((channel) => channel * 255)
+		: numbers.slice(0, 3);
+	return [...channels, numbers[3] ?? 1];
+}
+
+function findBackground(element: Element): number[] {
+	const [red, green, blue, alpha] = toChannels(getComputedStyle(element).backgroundColor);
+	if (alpha === 1 || !element.parentElement) return [red, green, blue];
+	const behind = findBackground(element.parentElement);
+	return [red, green, blue].map((channel, index) => channel * alpha + behind[index] * (1 - alpha));
+}
+
+function luminance(channels: number[]): number {
+	const [red, green, blue] = channels.map((channel) => {
+		const value = channel / 255;
+		return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function measureContrast(element: HTMLElement): number {
+	const [lighter, darker] = [
+		luminance(toChannels(getComputedStyle(element).color)),
+		luminance(findBackground(element))
+	].sort((a, b) => b - a);
+	return (lighter + 0.05) / (darker + 0.05);
+}
+
+function createDayOfChanges(count: number): Change[] {
+	return Array.from({ length: count }, (_, index) =>
+		createChange({
+			id: `change-${index}`,
+			createdAt: `2026-12-18T${String(23 - (index % 24)).padStart(2, '0')}:00:00Z`
+		})
+	);
 }
 
 afterEach(closePage);
@@ -156,6 +199,69 @@ describe('recent changes page', () => {
 		expect((query('select[name="language"]') as HTMLSelectElement).value).toBe('de');
 		expect((query('select[name="kind"]') as HTMLSelectElement).value).toBe('restored');
 		expect(query('form.filters a').getAttribute('href')).toBe('/changes');
+	});
+
+	it('keeps the heading of a long day in view while its changes scroll', async () => {
+		signOutTestAccount();
+		const older = createChange({ id: 'older', createdAt: '2026-12-17T08:05:00Z' });
+		await openPage(390, ChangesPage, createData([...createDayOfChanges(40), older]));
+		await page.viewport(390, 600);
+		const [first, second] = document.querySelectorAll<HTMLElement>('main .day');
+		const heading = first.querySelector('header')!;
+
+		window.scrollTo(0, first.offsetTop + first.offsetHeight / 2);
+		await vi.waitFor(() => expect(heading.getBoundingClientRect().top).toBe(0));
+		expect(heading.textContent).toContain('40 changes');
+
+		window.scrollTo(0, second.offsetTop);
+		await vi.waitFor(() => expect(heading.getBoundingClientRect().bottom).toBeLessThanOrEqual(1));
+		window.scrollTo(0, 0);
+	});
+
+	it('mutes revision and comparison links until their row is hovered or focused', async () => {
+		signOutTestAccount();
+		await openPage(1280, ChangesPage, createData([createChange()]));
+		const links = query('main li .links');
+		const [revision, comparison] = links.querySelectorAll('a');
+		const muted = getComputedStyle(query('main .time')).color;
+		const accent = getComputedStyle(query('main .title')).color;
+
+		expect(revision.textContent.trim()).toBe('Revision of Granite');
+		expect(comparison.textContent.trim()).toBe('Compare of Granite');
+		expect(revision.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+		expect(getComputedStyle(revision).color).toBe(muted);
+
+		await userEvent.hover(links.closest('li')!);
+		await vi.waitFor(() => expect(getComputedStyle(revision).color).toBe(accent));
+		await userEvent.unhover(links.closest('li')!);
+		await vi.waitFor(() => expect(getComputedStyle(revision).color).toBe(muted));
+
+		comparison.focus();
+		await vi.waitFor(() => expect(getComputedStyle(revision).color).toBe(accent));
+		expect(getComputedStyle(comparison).color).toBe(accent);
+	});
+});
+
+describe('change kind tags', () => {
+	afterEach(() => {
+		delete document.documentElement.dataset.theme;
+	});
+
+	it.each(['light', 'dark'])('stay readable in the %s theme', async (theme) => {
+		document.documentElement.dataset.theme = theme;
+		signOutTestAccount();
+		const changes = CHANGE_KINDS.map((kind, index) =>
+			createChange({ id: `kind-${index}`, kind, revision: null })
+		);
+		await openPage(1280, ChangesPage, createData(changes));
+
+		const tags = [...document.querySelectorAll<HTMLElement>('main .kind')];
+		expect(tags).toHaveLength(CHANGE_KINDS.length);
+		const backgrounds = new Set(tags.map((tag) => getComputedStyle(tag).backgroundColor));
+		expect(backgrounds.size).toBe(5);
+		for (const tag of tags) {
+			expect(measureContrast(tag), tag.textContent.trim()).toBeGreaterThanOrEqual(MINIMUM_CONTRAST);
+		}
 	});
 });
 

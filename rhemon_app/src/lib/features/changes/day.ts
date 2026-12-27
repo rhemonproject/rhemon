@@ -24,3 +24,20 @@ export function groupChangesByDay(changes: readonly Change[]): ChangeDay[] {
 	}
 	return days;
 }
+
+export interface ChangeDaySummary {
+	changes: number;
+	createdArticles: number;
+	accounts: number;
+}
+
+export function summarizeChangeDay(day: ChangeDay): ChangeDaySummary {
+	const accounts = new Set(
+		day.changes.flatMap((change) => (change.actor ? [change.actor.id] : []))
+	);
+	return {
+		changes: day.changes.length,
+		createdArticles: day.changes.filter((change) => change.kind === 'created').length,
+		accounts: accounts.size
+	};
+}

@@ -1,27 +1,53 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { formatRevisionDate } from '#lib/features/articles/format.ts';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { Change } from './api.ts';
 	import ChangeEntry from './ChangeEntry.svelte';
-	import { groupChangesByDay, repeatsPreviousArticle } from './day.ts';
+	import { groupChangesByDay, repeatsPreviousArticle, summarizeChangeDay } from './day.ts';
 
 	interface Props {
 		changes: readonly Change[];
 		showsActor?: boolean;
+		continuesFromNewer?: boolean;
+		continuesToOlder?: boolean;
 	}
 
-	let { changes, showsActor = true }: Props = $props();
+	let {
+		changes,
+		showsActor = true,
+		continuesFromNewer = false,
+		continuesToOlder = false
+	}: Props = $props();
 
 	const days = $derived(groupChangesByDay(changes));
 </script>
 
 <div class="change-log">
 	<div class={['days', { 'with-actor': showsActor }]}>
-		{#each days as day (day.day)}
+		{#each days as day, dayIndex (day.day)}
+			{@const summary = summarizeChangeDay(day)}
+			{@const partial =
+				(continuesFromNewer && dayIndex === 0) ||
+				(continuesToOlder && dayIndex === days.length - 1)}
 			<section class="day">
-				<h2>
-					<time datetime={day.day}>{formatRevisionDate(day.timestamp)}</time>
-				</h2>
+				<header>
+					<h2>
+						<time datetime={day.day}>{formatRevisionDate(day.timestamp)}</time>
+					</h2>
+					<p class="summary">
+						{#if partial}
+							<span class="scope">{m.changes_day_on_this_page()}</span>
+						{/if}
+						<span>{m.changes_day_changes({ count: summary.changes })}</span>
+						{#if summary.createdArticles > 0}
+							<span>{m.changes_day_created({ count: summary.createdArticles })}</span>
+						{/if}
+						{#if showsActor && summary.accounts > 0}
+							<span>{m.changes_day_accounts({ count: summary.accounts })}</span>
+						{/if}
+					</p>
+				</header>
 				<ol>
 					{#each day.changes as change, index (change.id)}
 						{@const repeatsArticle = repeatsPreviousArticle(day.changes, index)}
@@ -59,7 +85,6 @@
 	}
 
 	.day {
-		padding-block-start: var(--space-2);
 		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
@@ -71,11 +96,39 @@
 		margin-block-start: var(--space-5);
 	}
 
-	h2 {
+	header {
+		position: sticky;
+		inset-block-start: 0;
+		z-index: 1;
+		display: flex;
+		flex-wrap: wrap;
 		grid-column: 1 / -1;
-		margin-block-end: var(--space-1);
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0 var(--space-4);
+		padding-block: var(--space-2);
+		border-block-end: var(--border-width-thin) solid var(--color-border);
+		background-color: var(--color-background);
+	}
+
+	h2 {
 		font-size: var(--font-size-md);
 		font-weight: var(--font-weight-semibold);
+	}
+
+	.summary {
+		color: var(--color-text-muted);
+		font-size: var(--font-size-meta);
+	}
+
+	.summary span:not(:last-child, .scope)::after {
+		content: '·' / '';
+		margin-inline-start: var(--space-1);
+	}
+
+	li:hover :global(.links a),
+	li:focus-within :global(.links a) {
+		color: var(--color-accent);
 	}
 
 	ol {

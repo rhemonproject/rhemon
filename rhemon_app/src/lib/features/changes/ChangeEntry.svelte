@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import FileDiff from '@lucide/svelte/icons/file-diff';
+	import History from '@lucide/svelte/icons/history';
 	import AddressChangeText from '#lib/features/articles/AddressChangeText.svelte';
 	import {
 		resolveArticlePath,
@@ -18,7 +20,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { Change } from './api.ts';
 	import { toAddressChangeText, toArticleVersion } from './details.ts';
-	import { describeChangeKind } from './kinds.ts';
+	import { describeChangeKind, readChangeKindTone } from './kinds.ts';
 
 	interface Props {
 		change: Change;
@@ -56,7 +58,7 @@
 		{/if}
 	</p>
 	<p class="act">
-		<span class="kind">{describeChangeKind(change.kind)}</span>
+		<span class={['kind', readChangeKindTone(change.kind)]}>{describeChangeKind(change.kind)}</span>
 		{#if showsActor}
 			<span class="actor">
 				{#if change.actor}
@@ -128,13 +130,13 @@
 	{#if revision}
 		<p class="links">
 			<a href={resolveRevisionPath(article, revision.id)}>
-				{m.changes_revision()}
+				<History class="icon" aria-hidden="true" />{m.changes_revision()}
 				{@render context()}
 			</a>
 			{#if revision.parentId}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 				<a href={resolveComparisonPath(article, { to: revision.id })}>
-					{m.changes_compare()}
+					<FileDiff class="icon" aria-hidden="true" />{m.changes_compare()}
 					{@render context()}
 				</a>
 			{/if}
@@ -204,9 +206,35 @@
 		grid-column: article / -1;
 	}
 
-	.kind:not(:last-child)::after {
-		content: '·' / '';
-		margin-inline-start: var(--space-1);
+	.kind:not(.edited) {
+		padding-inline: var(--space-1);
+		border-radius: var(--radius-sm);
+		font-size: var(--font-size-xs);
+		font-weight: var(--font-weight-medium);
+		white-space: nowrap;
+	}
+
+	.kind:not(:last-child) {
+		margin-inline-end: var(--space-2);
+	}
+
+	.created {
+		background-color: color-mix(in srgb, var(--color-success) 14%, transparent);
+		color: var(--color-success);
+	}
+
+	.restored {
+		background-color: color-mix(in srgb, var(--color-warning) 16%, transparent);
+		color: var(--color-warning);
+	}
+
+	.translation {
+		background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
+		color: var(--color-accent);
+	}
+
+	.metadata {
+		background-color: var(--color-surface-muted);
 		color: var(--color-text-muted);
 	}
 
@@ -216,6 +244,24 @@
 		grid-column: links;
 		gap: var(--space-3);
 		font-size: var(--font-size-meta);
+		white-space: nowrap;
+	}
+
+	.links a {
+		color: var(--color-text-muted);
+	}
+
+	.links a:hover,
+	.links a:focus-visible {
+		color: var(--color-accent);
+	}
+
+	.links :global(.icon) {
+		display: inline-block;
+		inline-size: 1em;
+		block-size: 1em;
+		margin-inline-end: var(--space-1);
+		vertical-align: -0.125em;
 	}
 
 	.notes {
@@ -287,8 +333,12 @@
 			grid-column: actor;
 		}
 
-		.kind:not(:last-child)::after {
-			content: none;
+		.kind:not(:last-child) {
+			margin-inline-end: 0;
+		}
+
+		.kind:not(.edited) {
+			justify-self: start;
 		}
 
 		.notes {

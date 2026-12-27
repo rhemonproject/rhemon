@@ -45,7 +45,12 @@
 	{:else if changes.length === 0}
 		<p class="state">{emptyMessage}</p>
 	{:else}
-		<ChangeLog {changes} {showsActor} />
+		<ChangeLog
+			{changes}
+			{showsActor}
+			continuesFromNewer={!isFirstPage}
+			continuesToOlder={nextCursor !== null}
+		/>
 	{/if}
 
 	{#if data.changes !== null && (!isFirstPage || nextCursor !== null)}

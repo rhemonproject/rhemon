@@ -3,6 +3,7 @@
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createChange } from '#lib/testing/changes.ts';
+import { readRenderedText } from '#lib/testing/rendered-text.ts';
 import ChangesView from './ChangesView.svelte';
 import type { ChangesPageData } from './load.ts';
 
@@ -55,6 +56,44 @@ describe('ChangesView', () => {
 
 		expect(html).toContain('href="/changes?kind=edited">Newest changes</a>');
 		expect(html).toContain('href="/changes?kind=edited&amp;cursor=next+page">Older changes</a>');
+	});
+
+	it('summarizes each day and marks days that continue on another page', () => {
+		const html = renderView({
+			query: { ...NO_FILTER, cursor: 'current' },
+			changes: {
+				changes: [
+					createChange({ id: 'a', kind: 'created', createdAt: '2026-12-19T10:00:00Z' }),
+					createChange({ id: 'b', createdAt: '2026-12-18T10:00:00Z' }),
+					createChange({
+						id: 'c',
+						createdAt: '2026-12-18T09:00:00Z',
+						actor: { id: 'other', username: 'grace', kind: 'user' }
+					}),
+					createChange({ id: 'd', createdAt: '2026-12-17T10:00:00Z' })
+				],
+				nextCursor: 'next page'
+			}
+		});
+
+		const summaries = [...html.matchAll(/<p class="summary[^"]*">([\s\S]*?)<\/p>/g)].map(
+			([, summary]) => readRenderedText(summary, ' ')
+		);
+		expect(summaries).toEqual([
+			'On this page: 1 change 1 new article 1 account',
+			'2 changes 2 accounts',
+			'On this page: 1 change 1 account'
+		]);
+	});
+
+	it('marks no day as partial when the page holds every change', () => {
+		const html = renderView({
+			query: NO_FILTER,
+			changes: { changes: [createChange()], nextCursor: null }
+		});
+
+		expect(html).not.toContain('On this page');
+		expect(html).toContain('1 change');
 	});
 
 	it('links only to older changes on the first page', () => {

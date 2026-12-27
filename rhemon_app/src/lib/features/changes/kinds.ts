@@ -39,6 +39,26 @@ export function describeChangeKind(kind: string): string {
 	return known === undefined ? m.changes_kind_unknown() : DESCRIPTIONS[known]();
 }
 
+export type ChangeKindTone = 'created' | 'edited' | 'restored' | 'translation' | 'metadata';
+
+const TONES: Record<ChangeKind, ChangeKindTone> = {
+	created: 'created',
+	edited: 'edited',
+	restored: 'restored',
+	reverted: 'restored',
+	translated: 'translation',
+	language_changed: 'metadata',
+	address_changed: 'metadata',
+	text_kind_changed: 'metadata',
+	translation_linked: 'translation',
+	translation_unlinked: 'translation'
+};
+
+export function readChangeKindTone(kind: string): ChangeKindTone {
+	const known = readChangeKind(kind);
+	return known === undefined ? 'metadata' : TONES[known];
+}
+
 export function listChangeKindOptions(): { value: ChangeKind; label: string }[] {
 	return CHANGE_KINDS.map((value) => ({ value, label: describeChangeKind(value) }));
 }

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { createChange, createChangeArticle } from '#lib/testing/changes.ts';
-import { groupChangesByDay, repeatsPreviousArticle } from './day.ts';
+import { groupChangesByDay, repeatsPreviousArticle, summarizeChangeDay } from './day.ts';
 
 describe('groupChangesByDay', () => {
 	it('groups consecutive changes by their UTC day', () => {
@@ -44,5 +44,18 @@ describe('repeatsPreviousArticle', () => {
 			false,
 			false
 		]);
+	});
+});
+
+describe('summarizeChangeDay', () => {
+	it('counts the changes, new articles and distinct known accounts of a day', () => {
+		const [day] = groupChangesByDay([
+			createChange({ id: 'a', kind: 'created' }),
+			createChange({ id: 'b', kind: 'edited' }),
+			createChange({ id: 'c', kind: 'created', actor: { id: 'bot', username: 'b', kind: 'bot' } }),
+			createChange({ id: 'd', kind: 'restored', actor: null })
+		]);
+
+		expect(summarizeChangeDay(day)).toEqual({ changes: 4, createdArticles: 2, accounts: 2 });
 	});
 });
