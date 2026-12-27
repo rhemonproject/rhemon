@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { RHEMON_PRIVACY_URL, RHEMON_TERMS_URL } from '$app/env/public';
 	import Button from '#lib/components/ui/Button.svelte';
 	import TextField from '#lib/components/ui/TextField.svelte';
 	import { describeInvitationFailure } from '#lib/features/instance-access/invitation-failures.ts';
+	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { registerAccount, type VerificationEmailRequest } from './api.ts';
 	import { describeGeneralFailure } from './failures.ts';
@@ -191,6 +193,21 @@
 		oninput={() => clearServerError('password')}
 	/>
 
+	{#if RHEMON_TERMS_URL || RHEMON_PRIVACY_URL}
+		<p class="legal">
+			{#if RHEMON_TERMS_URL}
+				<InlineMessage message={(terms: string) => m.auth_register_terms({ terms })}>
+					<a href={RHEMON_TERMS_URL} rel="external">{m.footer_terms()}</a>
+				</InlineMessage>
+			{/if}
+			{#if RHEMON_PRIVACY_URL}
+				<InlineMessage message={(privacy: string) => m.auth_register_privacy({ privacy })}>
+					<a href={RHEMON_PRIVACY_URL} rel="external">{m.footer_privacy()}</a>
+				</InlineMessage>
+			{/if}
+		</p>
+	{/if}
+
 	<div class="actions">
 		<Button type="submit" variant="primary" pending={submitting}>
 			{submitting ? m.auth_register_pending() : m.account_create()}
@@ -202,6 +219,11 @@
 	form {
 		display: grid;
 		gap: var(--space-5);
+	}
+
+	.legal {
+		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
 	}
 
 	.actions {

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { RHEMON_PRIVACY_URL } from '$app/env/public';
 	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
 	import PageHeading from '#lib/components/encyclopedia/PageHeading.svelte';
 	import Notice from '#lib/components/ui/Notice.svelte';
@@ -105,6 +106,13 @@
 			<h2 id="report-next">{m.report_next_title()}</h2>
 			<p>{m.report_next_text()}</p>
 			<p>{m.report_next_privacy()}</p>
+			{#if RHEMON_PRIVACY_URL}
+				<p>
+					<InlineMessage message={(privacy: string) => m.report_privacy_policy({ privacy })}>
+						<a href={RHEMON_PRIVACY_URL} rel="external">{m.footer_privacy()}</a>
+					</InlineMessage>
+				</p>
+			{/if}
 		</section>
 
 		<section aria-labelledby="report-again">
