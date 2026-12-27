@@ -10,7 +10,7 @@ use uuid::Uuid;
 use super::{
     ArticleCursor, ArticleId, ArticleLookup, ArticleReference, ArticleSlug, ArticleSummary,
     ArticleTitle, PublishingLimits, RandomArticle, RestoredFrom, RevisionAuthor, RevisionId,
-    RevisionMetadata, RevisionSummary, TextKind,
+    RevisionMetadata, RevisionSummary, TextKind, protections::protection_is_active,
 };
 use crate::{
     accounts::{IdentityId, IdentityKind},
@@ -491,8 +491,8 @@ pub(super) async fn find_article_head(
     .await
 }
 
-macro_rules! article_list_query {
-    ($articles:literal) => {
+macro_rules! article_summaries_from {
+    ($articles:expr) => {
         concat!(
             "SELECT articles.id AS article_id,
                     articles.slug,
@@ -531,8 +531,16 @@ macro_rules! article_list_query {
              JOIN identities ON identities.id = article_revisions.author_identity_id
              LEFT JOIN article_revisions AS restored
                  ON restored.article_id = article_revisions.article_id
-                AND restored.id = article_revisions.restored_from_revision_id
-             WHERE (articles.updated_at, articles.id) < (
+                AND restored.id = article_revisions.restored_from_revision_id"
+        )
+    };
+}
+
+macro_rules! article_list_query {
+    ($articles:literal) => {
+        concat!(
+            article_summaries_from!($articles),
+            " WHERE (articles.updated_at, articles.id) < (
                  COALESCE('epoch'::timestamptz + $1 * interval '1 microsecond', 'infinity'),
                  $2
              )
@@ -579,6 +587,51 @@ pub(super) async fn list_articles(
     }
     .fetch_all(pool)
     .await
+}
+
+const FEATURED_CANDIDATES: &str = concat!(
+    article_summaries_from!(concat!(
+        "(SELECT articles.*, md5($1::text || articles.id::text) AS featured_rank
+      FROM articles
+      JOIN article_previews AS previews
+          ON previews.article_id = articles.id
+         AND previews.revision_id = articles.head_revision_id
+         AND previews.search_version = articles.search_version
+      WHERE articles.text_kind = 'article'
+          AND NOT articles.title_redacted
+          AND previews.excerpt_truncated
+          AND EXISTS (
+              SELECT 1 FROM media
+              WHERE media.id = previews.image_media_id
+                  AND media.status = 'ready'
+                  AND media.visibility = 'public'
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM article_protections
+              WHERE article_protections.article_id = articles.id
+                  AND ",
+        protection_is_active!(),
+        "
+          )
+      ORDER BY featured_rank, articles.id
+      LIMIT $2) AS articles"
+    )),
+    " ORDER BY articles.featured_rank, articles.id"
+);
+
+pub(super) async fn find_featured_candidates(
+    pool: &PgPool,
+    limit: i64,
+) -> Result<(String, Vec<ArticleSummaryRow>), sqlx::Error> {
+    let day: String = sqlx::query_scalar("SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD')")
+        .fetch_one(pool)
+        .await?;
+    let candidates = sqlx::query_as(FEATURED_CANDIDATES)
+        .bind(&day)
+        .bind(limit)
+        .fetch_all(pool)
+        .await?;
+    Ok((day, candidates))
 }
 
 const RANDOM_ARTICLE: &str = "SELECT article_id, slug, language

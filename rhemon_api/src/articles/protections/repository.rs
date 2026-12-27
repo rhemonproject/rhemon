@@ -20,6 +20,8 @@ macro_rules! protection_is_active {
     };
 }
 
+pub(in crate::articles) use protection_is_active;
+
 macro_rules! select_protections {
     ($article_columns:literal, $join:literal, $condition:expr) => {
         concat!(

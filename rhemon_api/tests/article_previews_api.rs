@@ -1131,3 +1131,187 @@ async fn publishes_stacked_combining_marks(pool: PgPool) {
     assert_eq!(excerpt.chars().count(), 1000);
     assert!(stacked.starts_with(excerpt));
 }
+
+const FEATURED: &str = "/api/v1/featured-article";
+
+fn long_text(subject: &str) -> String {
+    format!("{subject} {}", "flows through the valley and ".repeat(12))
+        .trim_end()
+        .to_owned()
+}
+
+impl PreviewApp {
+    async fn featured(&self) -> ApiResponse {
+        self.read(FEATURED, None).await.expect(StatusCode::OK)
+    }
+
+    async fn featured_ranking(&self, day: &str) -> Vec<Uuid> {
+        sqlx::query_scalar("SELECT id FROM articles ORDER BY md5($1 || id::text)")
+            .bind(day)
+            .fetch_all(&self.pool)
+            .await
+            .unwrap()
+    }
+
+    async fn utc_day(&self) -> String {
+        sqlx::query_scalar("SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD')")
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn features_only_long_illustrated_articles(pool: PgPool) {
+    let app = PreviewApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let media = app.upload_released(&jane, 64, 48).await;
+    app.create(&jane, illustrated_document(media, "A short river."))
+        .await;
+    app.create(&jane, text_document(&long_text("A river without a map")))
+        .await;
+
+    let empty = app.featured().await;
+
+    assert_eq!(empty.body["day"], app.utc_day().await);
+    assert!(empty.body["article"].is_null(), "{}", empty.body);
+    assert_eq!(empty.headers[CACHE_CONTROL], "public, max-age=60");
+
+    let (article, revision) = app
+        .create(&jane, illustrated_document(media, &long_text("The river")))
+        .await;
+
+    let featured = app.featured().await.body;
+
+    let entry = &featured["article"];
+    assert_eq!(parse_id(&entry["id"]), article);
+    assert_eq!(parse_id(&entry["revision"]["id"]), revision);
+    assert_eq!(entry["preview"]["image"]["media_id"], media.to_string());
+    assert_eq!(entry["preview"]["excerpt_truncated"], true);
+    assert_eq!(app.featured().await.body, featured);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn leaves_protected_and_non_encyclopedic_articles_out(pool: PgPool) {
+    let app = PreviewApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let media = app.upload_released(&jane, 64, 48).await;
+    let (protected, _) = app
+        .create(
+            &jane,
+            illustrated_document(media, &long_text("A guarded river")),
+        )
+        .await;
+    let (essay, _) = app
+        .create(
+            &jane,
+            illustrated_document(media, &long_text("An essay river")),
+        )
+        .await;
+    sqlx::query(
+        "INSERT INTO article_protections (id, article_id, reason, created_by)
+         VALUES ($1, $2, 'Edit war', gen_random_uuid())",
+    )
+    .bind(Uuid::now_v7())
+    .bind(protected)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE articles SET text_kind = 'essay' WHERE id = $1")
+        .bind(essay)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+
+    let featured = app.featured().await.body;
+
+    assert!(featured["article"].is_null(), "{featured}");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_the_daily_choice_and_skips_removed_images(pool: PgPool) {
+    let app = PreviewApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let moderator = app.sign_in_administrator("omar").await;
+    let mut images = Vec::new();
+    for subject in ["The first river", "The second river", "The third river"] {
+        let media = app.upload_released(&jane, 64, 48).await;
+        let (article, _) = app
+            .create(&jane, illustrated_document(media, &long_text(subject)))
+            .await;
+        images.push((article, media));
+    }
+    let day = app.utc_day().await;
+    let ranking = app.featured_ranking(&day).await;
+
+    let featured = app.featured().await.body;
+
+    assert_eq!(parse_id(&featured["article"]["id"]), ranking[0]);
+
+    let (_, removed) = images
+        .iter()
+        .find(|(article, _)| *article == ranking[0])
+        .unwrap();
+    app.write(
+        Method::POST,
+        &format!("/api/v1/media/{removed}/removal"),
+        &moderator,
+        json!({ "reason": "privacy" }),
+    )
+    .await
+    .expect(StatusCode::NO_CONTENT);
+
+    let replaced = app.featured().await.body;
+
+    assert_eq!(parse_id(&replaced["article"]["id"]), ranking[1]);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn features_only_served_previews_and_ignores_ended_protections(pool: PgPool) {
+    let app = PreviewApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let media = app.upload_released(&jane, 64, 48).await;
+    let (redacted, _) = app
+        .create(
+            &jane,
+            illustrated_document(media, &long_text("A hidden river")),
+        )
+        .await;
+    let (stale, _) = app
+        .create(
+            &jane,
+            illustrated_document(media, &long_text("A stale river")),
+        )
+        .await;
+    sqlx::query("UPDATE articles SET title = '', title_redacted = true WHERE id = $1")
+        .bind(redacted)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    app.bump_search_version(stale).await;
+
+    let excluded = app.featured().await.body;
+
+    assert!(excluded["article"].is_null(), "{excluded}");
+
+    let (formerly_protected, _) = app
+        .create(
+            &jane,
+            illustrated_document(media, &long_text("A calm river")),
+        )
+        .await;
+    sqlx::query(
+        "INSERT INTO article_protections (id, article_id, reason, created_by, created_at, expires_at)
+         VALUES ($1, $2, 'Edit war', gen_random_uuid(), now() - interval '2 days',
+                 now() - interval '1 day')",
+    )
+    .bind(Uuid::now_v7())
+    .bind(formerly_protected)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+
+    let featured = app.featured().await.body;
+
+    assert_eq!(parse_id(&featured["article"]["id"]), formerly_protected);
+}

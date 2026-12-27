@@ -24,7 +24,7 @@ use super::{
     addresses, changes, check_bot_publishing_allowance, check_publishing_allowance,
     check_restore_allowance, check_restore_preconditions, comparisons, discussions,
     errors::{reject_document, reject_request_body},
-    find_article, find_article_redaction_generation, find_random_article, find_revision,
+    featured, find_article, find_article_redaction_generation, find_random_article, find_revision,
     language_address_history, languages, licence_consents, list_articles, list_revisions,
     notifications,
     previews::load_previews,
@@ -34,6 +34,7 @@ use super::{
     },
     restore_revision, search,
     service::{find_published_revision, publish_new_article, publish_revision_as},
+    statistics,
     text_kinds::{self, parse_requested_text_kind},
     translations, watchlist,
 };
@@ -83,12 +84,14 @@ pub(crate) fn routes() -> Router<AppState> {
         .merge(changes::routes())
         .merge(comparisons::routes())
         .merge(discussions::routes())
+        .merge(featured::routes())
         .merge(language_address_history::routes())
         .merge(languages::routes())
         .merge(licence_consents::routes())
         .merge(notifications::routes())
         .merge(protections::routes())
         .merge(search::routes())
+        .merge(statistics::routes())
         .merge(text_kinds::routes())
         .merge(translations::routes())
         .merge(watchlist::routes())

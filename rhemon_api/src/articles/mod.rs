@@ -6,6 +6,7 @@ mod comparisons;
 mod discussions;
 mod errors;
 mod export;
+mod featured;
 mod handlers;
 mod language_address_history;
 mod languages;
@@ -21,6 +22,7 @@ mod responses;
 mod restores;
 mod search;
 mod service;
+mod statistics;
 mod text_kinds;
 mod translations;
 mod validation;
@@ -47,6 +49,7 @@ pub(crate) use discussions::{
 };
 pub(crate) use errors::{reject_document, reject_request_body};
 pub(crate) use export::list_exported_revisions;
+pub use featured::{FeaturedArticle, find_featured_article};
 pub(crate) use handlers::{
     receive_write_body, respond_published, respond_replayed_publication, routes,
 };
@@ -103,6 +106,10 @@ pub use service::{
 };
 pub(crate) use service::{
     NewArticle, article_exists, create_article_in_transaction, publish_revision_in_transaction,
+};
+pub use statistics::{
+    ArticleAuthors, ArticleStatistics, EncyclopediaStatistics, find_article_statistics,
+    find_encyclopedia_statistics,
 };
 pub(crate) use text_kinds::parse_requested_text_kind;
 pub use text_kinds::{

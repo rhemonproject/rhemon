@@ -2599,6 +2599,87 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/featured-article:
+    get:
+      operationId: getFeaturedArticle
+      summary: Get the featured article of the day
+      description: >
+        Picks one article per UTC day, the same on every server. An article
+        qualifies while its current revision has a preview with an image that
+        is ready and public and enough text to shorten the excerpt, its text kind is `article`, its
+        title is not redacted and it is not protected. The choice is derived
+        from the day and the article identifier, not made by a person, so it
+        changes during the day only when the qualifying articles change.
+        `article` is null when no article qualifies.
+      tags: [articles]
+      security:
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The featured article of the day.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [day, article]
+                properties:
+                  day:
+                    type: string
+                    format: date
+                    description: The UTC day the choice belongs to.
+                  article:
+                    description: >
+                      The chosen article with the `preview` of its current
+                      revision, which always carries an image.
+                    oneOf:
+                      - $ref: "#/components/schemas/ArticleSummary"
+                      - type: "null"
+        "304":
+          $ref: "#/components/responses/NotModified"
+  /api/v1/statistics:
+    get:
+      operationId: getStatistics
+      summary: Count articles, languages and revisions
+      description: >
+        Counts every article, the content languages of articles other than
+        `und` and every published revision.
+      tags: [articles]
+      security:
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The current counts.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [articles, languages, revisions]
+                properties:
+                  articles:
+                    type: integer
+                    minimum: 0
+                  languages:
+                    type: integer
+                    minimum: 0
+                  revisions:
+                    type: integer
+                    minimum: 0
+        "304":
+          $ref: "#/components/responses/NotModified"
   /api/v1/articles/{article}:
     get:
       operationId: getArticle
@@ -2665,6 +2746,50 @@ paths:
                     $ref: "#/components/schemas/RedactionGeneration"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/articles/{article}/statistics:
+    get:
+      operationId: getArticleStatistics
+      summary: Count the revisions and authors of an article
+      description: >
+        Counts every revision of the article and the distinct accounts that
+        published them, people and bots apart.
+      tags: [articles]
+      security:
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The counts of the article.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ArticleCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revisions, authors]
+                properties:
+                  revisions:
+                    type: integer
+                    minimum: 1
+                  authors:
+                    type: object
+                    required: [people, bots]
+                    properties:
+                      people:
+                        type: integer
+                        minimum: 0
+                      bots:
+                        type: integer
+                        minimum: 0
+        "304":
+          $ref: "#/components/responses/NotModified"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/v1/articles/{article}/revisions:

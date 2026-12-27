@@ -9,3 +9,4 @@ mod service;
 pub use enforcement::{ArticleProtected, EditArticleError};
 pub(super) use enforcement::{require_editable, require_translations_editable};
 pub(super) use handlers::routes;
+pub(super) use repository::protection_is_active;

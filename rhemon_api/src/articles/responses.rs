@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use super::{
     ArticleCursor, ArticleId, ArticlePage, ArticleRevision, ArticleSummary, RandomArticle,
     RestoredFrom, RevisionId, RevisionMetadata, RevisionPage, TextKind, TranslationSource,
+    featured::FeaturedArticle,
     previews::{ArticlePreview, PreviewCrop, PreviewImage},
 };
 use crate::{
@@ -273,6 +274,25 @@ impl<'a> ArticleListResponse<'a> {
             article.preview = Some(previews.get(&article.id).map(ArticlePreviewResponse::from));
         }
         response
+    }
+}
+
+#[derive(Serialize)]
+pub(super) struct FeaturedArticleResponse<'a> {
+    day: &'a str,
+    article: Option<ArticleSummaryResponse<'a>>,
+}
+
+impl<'a> From<&'a FeaturedArticle> for FeaturedArticleResponse<'a> {
+    fn from(featured: &'a FeaturedArticle) -> Self {
+        Self {
+            day: &featured.day,
+            article: featured.article.as_ref().map(|(article, preview)| {
+                let mut response = ArticleSummaryResponse::from(article);
+                response.preview = Some(Some(ArticlePreviewResponse::from(preview)));
+                response
+            }),
+        }
     }
 }
 
