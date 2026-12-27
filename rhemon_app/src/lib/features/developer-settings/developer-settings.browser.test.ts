@@ -84,7 +84,7 @@ afterEach(async () => {
 });
 
 describe('the developer overview', () => {
-	it('lists the bots with their state and says that no documentation is available yet', async () => {
+	it('lists the bots with their state and points to the API description', async () => {
 		bot = createBotJson({ state: 'paused', active_tokens: 2 });
 		serve();
 		await openPage(PHONE_WIDTH, DeveloperOverview, {});
@@ -99,7 +99,11 @@ describe('the developer overview', () => {
 			.element(page.getByRole('link', { name: 'Create bot' }))
 			.toHaveAttribute('href', '/settings/developer/new');
 		await expect
-			.element(page.getByText('The developer documentation is not available yet.'))
+			.element(
+				page.getByText(
+					'The API is described in the OpenAPI specification in the Rhemon source code.'
+				)
+			)
 			.toBeVisible();
 		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(PHONE_WIDTH);
 	});

@@ -1,7 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
-	import { localizedListFormat } from '#lib/i18n/formatting.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { HELP_CATEGORIES } from './categories.ts';
 	import { HELP_CATEGORY_ICONS } from './category-icons.ts';
@@ -16,16 +15,9 @@
 
 	const PREVIEWED_ENTRIES = 3;
 
-	const titleListFormat = localizedListFormat({ type: 'conjunction' });
-
 	let { topics }: Props = $props();
 
 	const availableTopics = $derived(topics.filter(({ entries }) => entries.length > 0));
-	const plannedTitles = $derived(
-		topics
-			.filter(({ entries }) => entries.length === 0)
-			.map(({ category }) => HELP_CATEGORIES[category].title())
-	);
 </script>
 
 <div class="topic-index">
@@ -53,11 +45,6 @@
 			</p>
 		</section>
 	{/each}
-	{#if plannedTitles.length > 0}
-		<p class="planned">
-			{m.help_planned_topics({ titles: titleListFormat().format(plannedTitles) })}
-		</p>
-	{/if}
 </div>
 
 <style>
@@ -171,13 +158,6 @@
 		flex: none;
 		inline-size: 1em;
 		block-size: 1em;
-	}
-
-	.planned {
-		grid-column: 1 / -1;
-		max-inline-size: var(--measure-reading);
-		padding-block-start: var(--space-3);
-		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
 	@media (prefers-reduced-motion: reduce) {

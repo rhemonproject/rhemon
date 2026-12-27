@@ -77,7 +77,7 @@
 	</SettingsPanel>
 
 	<SettingsPanel title={m.settings_developer_documentation_title()}>
-		<p class="muted">{m.settings_developer_documentation_unavailable()}</p>
+		<p class="muted">{m.settings_developer_documentation_text()}</p>
 	</SettingsPanel>
 </div>
 
