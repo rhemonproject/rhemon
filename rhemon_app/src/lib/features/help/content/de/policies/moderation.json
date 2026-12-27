@@ -1,7 +1,7 @@
 {
 	"slug": "moderation",
-	"status": "draft",
-	"updated_at": "2026-12-21T00:00:00Z",
+	"status": "in-force",
+	"updated_at": "2026-12-27T00:00:00Z",
 	"document": {
 		"nodes": {
 			"01a299d3-8e2f-71b2-9f51-f9f9cb72a4b2": {
@@ -403,7 +403,7 @@
 					{
 						"content": [
 							{
-								"text": "Artikel bearbeiten und Versionen wiederherstellen ist im Browser noch nicht möglich. Beides kommt mit Rhemon Studio. Bis dahin kannst du die ersten beiden Schritte im Browser nicht gehen. Wo du auf Fehler hinweist, erklärt die Seite Feedback geben.",
+								"text": "Korrigieren und Wiederherstellen geschehen in Rhemon Studio, das nicht Teil der Closed Alpha ist; die ersten beiden Schritte lassen sich dort deshalb nicht gehen. Wo du auf Fehler hinweist, erklärt die Seite Feedback geben.",
 								"type": "text"
 							}
 						],
@@ -1000,7 +1000,7 @@
 			"01a299d3-8e2f-71b2-9f51-fa52eed144c7": {
 				"content": [
 					{
-						"text": "Was noch nicht verfügbar ist",
+						"text": "Widerspruch und Benachrichtigungen",
 						"type": "text"
 					}
 				],
@@ -1014,7 +1014,7 @@
 							{
 								"content": [
 									{
-										"text": "Ein förmliches Einspruchsverfahren.",
+										"text": "Widersprüche",
 										"type": "text",
 										"marks": [
 											{
@@ -1023,7 +1023,7 @@
 										]
 									},
 									{
-										"text": " Widersprüche laufen über den Kontakt auf der Seite Inhalte melden.",
+										"text": " laufen über den Kontakt auf der Seite Inhalte melden. Ein eigenes Einspruchsformular gibt es nicht.",
 										"type": "text"
 									}
 								],
@@ -1032,7 +1032,7 @@
 							{
 								"content": [
 									{
-										"text": "Automatische Benachrichtigungen.",
+										"text": "Benachrichtigungen.",
 										"type": "text",
 										"marks": [
 											{
@@ -1041,7 +1041,7 @@
 										]
 									},
 									{
-										"text": " Abgesehen vom Hinweis auf eine Einschränkung informiert Rhemon weder Autorinnen und Autoren noch Meldende von selbst über Moderation.",
+										"text": " Abgesehen vom Hinweis auf eine Einschränkung informiert Rhemon weder Autorinnen und Autoren noch Meldende automatisch über Moderation.",
 										"type": "text"
 									}
 								],

@@ -2,7 +2,7 @@
 	"slug": "give-feedback",
 	"category": "troubleshooting",
 	"related": ["report-content", "private-alpha"],
-	"updated_at": "2026-12-21T00:00:00Z",
+	"updated_at": "2026-12-27T00:00:00Z",
 	"document": {
 		"nodes": {
 			"01a299d3-8e0e-7576-9f57-24b16e942220": {
@@ -207,7 +207,7 @@
 										]
 									},
 									{
-										"text": " point them out in the discussion of the article. Once writing in the browser is available, you can also correct the article or restore an earlier version yourself.",
+										"text": " point them out in the discussion of the article.",
 										"type": "text"
 									}
 								],

@@ -1,22 +1,22 @@
 {
 	"slug": "content-integrity",
-	"status": "draft",
-	"updated_at": "2026-12-21T00:00:00Z",
+	"status": "in-force",
+	"updated_at": "2026-12-27T00:00:00Z",
 	"document": {
 		"nodes": {
 			"01a296ae-bbd0-7635-8135-cc9c1744228d": {
 				"children": [
 					"01a296ae-bbd0-7635-8135-cc9d35961b03",
 					"01a296ae-bbd0-7635-8135-cc9e18352272",
-					"01a296ae-bbd0-7635-8135-cca39c462a7f",
-					"01a296ae-bbd0-7635-8135-ccaa2bfcc2dc",
-					"01a296ae-bbd0-7635-8135-ccb004f6ba8b",
-					"01a296ae-bbd0-7635-8135-ccba7d4512bd",
-					"01a296ae-bbd0-7635-8135-ccbfb249fd54",
-					"01a296ae-bbd0-7635-8135-ccc9f07f166e",
-					"01a296ae-bbd0-7635-8135-ccd0b0c79a97",
-					"01a296ae-bbd0-7635-8135-ccd7e65d3624",
-					"01a296ae-bbd0-7635-8135-ccdc6c77bed0"
+					"01a296ae-bbd0-7635-8135-cca2c2c09bf9",
+					"01a296ae-bbd0-7635-8135-cca97fec33d0",
+					"01a296ae-bbd0-7635-8135-ccafd8ca22d4",
+					"01a296ae-bbd0-7635-8135-ccb9577e790b",
+					"01a296ae-bbd0-7635-8135-ccbef8a63759",
+					"01a296ae-bbd0-7635-8135-ccc89360edfd",
+					"01a296ae-bbd0-7635-8135-cccfde4b1e0d",
+					"01a296ae-bbd0-7635-8135-ccd61efc4330",
+					"01a296ae-bbd0-7635-8135-ccdb66fe55c0"
 				],
 				"type": "article"
 			},
@@ -49,16 +49,6 @@
 							}
 						],
 						"id": "01a296ae-bbd0-7635-8135-cca0123ecfbe",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "Editing articles and restoring versions in the browser are not available yet. They come with Rhemon Studio.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-cca182abaecb",
 						"type": "paragraph"
 					},
 					{
@@ -107,20 +97,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca2c2c09bf9",
+						"id": "01a296ae-bbd0-7635-8135-cca182abaecb",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-cca39c462a7f": {
+			"01a296ae-bbd0-7635-8135-cca2c2c09bf9": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-cca40c3f05f5",
-					"01a296ae-bbd0-7635-8135-cca57ae58f66"
+					"01a296ae-bbd0-7635-8135-cca39c462a7f",
+					"01a296ae-bbd0-7635-8135-cca40c3f05f5"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-cca40c3f05f5": {
+			"01a296ae-bbd0-7635-8135-cca39c462a7f": {
 				"content": [
 					{
 						"text": "Vandalism",
@@ -129,7 +119,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-cca57ae58f66": {
+			"01a296ae-bbd0-7635-8135-cca40c3f05f5": {
 				"blocks": [
 					{
 						"content": [
@@ -138,7 +128,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca6648f57fb",
+						"id": "01a296ae-bbd0-7635-8135-cca57ae58f66",
 						"type": "paragraph"
 					},
 					{
@@ -157,7 +147,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca78513d5a9",
+						"id": "01a296ae-bbd0-7635-8135-cca6648f57fb",
 						"type": "paragraph"
 					},
 					{
@@ -167,7 +157,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca88c622709",
+						"id": "01a296ae-bbd0-7635-8135-cca78513d5a9",
 						"type": "paragraph"
 					},
 					{
@@ -186,20 +176,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca97fec33d0",
+						"id": "01a296ae-bbd0-7635-8135-cca88c622709",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccaa2bfcc2dc": {
+			"01a296ae-bbd0-7635-8135-cca97fec33d0": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccab6caacba0",
-					"01a296ae-bbd0-7635-8135-ccac02e8c1c3"
+					"01a296ae-bbd0-7635-8135-ccaa2bfcc2dc",
+					"01a296ae-bbd0-7635-8135-ccab6caacba0"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccab6caacba0": {
+			"01a296ae-bbd0-7635-8135-ccaa2bfcc2dc": {
 				"content": [
 					{
 						"text": "Misleading content",
@@ -208,7 +198,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccac02e8c1c3": {
+			"01a296ae-bbd0-7635-8135-ccab6caacba0": {
 				"blocks": [
 					{
 						"content": [
@@ -226,7 +216,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccadaccf704a",
+						"id": "01a296ae-bbd0-7635-8135-ccac02e8c1c3",
 						"type": "paragraph"
 					},
 					{
@@ -236,7 +226,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccaef447de46",
+						"id": "01a296ae-bbd0-7635-8135-ccadaccf704a",
 						"type": "paragraph"
 					},
 					{
@@ -255,20 +245,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccafd8ca22d4",
+						"id": "01a296ae-bbd0-7635-8135-ccaef447de46",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccb004f6ba8b": {
+			"01a296ae-bbd0-7635-8135-ccafd8ca22d4": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccb1860c7bf0",
-					"01a296ae-bbd0-7635-8135-ccb2486f0135"
+					"01a296ae-bbd0-7635-8135-ccb004f6ba8b",
+					"01a296ae-bbd0-7635-8135-ccb1860c7bf0"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccb1860c7bf0": {
+			"01a296ae-bbd0-7635-8135-ccb004f6ba8b": {
 				"content": [
 					{
 						"text": "Conflicts of interest and paid editing",
@@ -277,7 +267,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccb2486f0135": {
+			"01a296ae-bbd0-7635-8135-ccb1860c7bf0": {
 				"blocks": [
 					{
 						"content": [
@@ -286,7 +276,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccb3c53a89f6",
+						"id": "01a296ae-bbd0-7635-8135-ccb2486f0135",
 						"type": "paragraph"
 					},
 					{
@@ -305,7 +295,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccb4d4fac4d8",
+						"id": "01a296ae-bbd0-7635-8135-ccb3c53a89f6",
 						"type": "paragraph"
 					},
 					{
@@ -324,7 +314,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccb562672111",
+						"id": "01a296ae-bbd0-7635-8135-ccb4d4fac4d8",
 						"type": "paragraph"
 					},
 					{
@@ -334,7 +324,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccb62b0b7de7",
+						"id": "01a296ae-bbd0-7635-8135-ccb562672111",
 						"type": "paragraph"
 					},
 					{
@@ -353,7 +343,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccb782671bf9",
+						"id": "01a296ae-bbd0-7635-8135-ccb62b0b7de7",
 						"type": "paragraph"
 					},
 					{
@@ -363,7 +353,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccb8ebdcb4fa",
+						"id": "01a296ae-bbd0-7635-8135-ccb782671bf9",
 						"type": "paragraph"
 					},
 					{
@@ -373,20 +363,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccb9577e790b",
+						"id": "01a296ae-bbd0-7635-8135-ccb8ebdcb4fa",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccba7d4512bd": {
+			"01a296ae-bbd0-7635-8135-ccb9577e790b": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccbb3af55677",
-					"01a296ae-bbd0-7635-8135-ccbc69c1ea34"
+					"01a296ae-bbd0-7635-8135-ccba7d4512bd",
+					"01a296ae-bbd0-7635-8135-ccbb3af55677"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccbb3af55677": {
+			"01a296ae-bbd0-7635-8135-ccba7d4512bd": {
 				"content": [
 					{
 						"text": "Manipulation",
@@ -395,7 +385,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccbc69c1ea34": {
+			"01a296ae-bbd0-7635-8135-ccbb3af55677": {
 				"blocks": [
 					{
 						"content": [
@@ -413,7 +403,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccbd3f6680c9",
+						"id": "01a296ae-bbd0-7635-8135-ccbc69c1ea34",
 						"type": "paragraph"
 					},
 					{
@@ -423,20 +413,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccbef8a63759",
+						"id": "01a296ae-bbd0-7635-8135-ccbd3f6680c9",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccbfb249fd54": {
+			"01a296ae-bbd0-7635-8135-ccbef8a63759": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccc0eba3c9d8",
-					"01a296ae-bbd0-7635-8135-ccc1694dd634"
+					"01a296ae-bbd0-7635-8135-ccbfb249fd54",
+					"01a296ae-bbd0-7635-8135-ccc0eba3c9d8"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccc0eba3c9d8": {
+			"01a296ae-bbd0-7635-8135-ccbfb249fd54": {
 				"content": [
 					{
 						"text": "Corrections and restorations",
@@ -445,7 +435,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccc1694dd634": {
+			"01a296ae-bbd0-7635-8135-ccc0eba3c9d8": {
 				"blocks": [
 					{
 						"content": [
@@ -454,7 +444,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccc24fd89838",
+						"id": "01a296ae-bbd0-7635-8135-ccc1694dd634",
 						"type": "paragraph"
 					},
 					{
@@ -473,7 +463,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccc361e47975",
+						"id": "01a296ae-bbd0-7635-8135-ccc24fd89838",
 						"type": "paragraph"
 					},
 					{
@@ -492,7 +482,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccc4487d3444",
+						"id": "01a296ae-bbd0-7635-8135-ccc361e47975",
 						"type": "paragraph"
 					},
 					{
@@ -511,7 +501,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccc52f1ef701",
+						"id": "01a296ae-bbd0-7635-8135-ccc4487d3444",
 						"type": "paragraph"
 					},
 					{
@@ -521,7 +511,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccc6d087fc80",
+						"id": "01a296ae-bbd0-7635-8135-ccc52f1ef701",
 						"type": "paragraph"
 					},
 					{
@@ -531,7 +521,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccc7439f14a4",
+						"id": "01a296ae-bbd0-7635-8135-ccc6d087fc80",
 						"type": "paragraph"
 					},
 					{
@@ -550,20 +540,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccc89360edfd",
+						"id": "01a296ae-bbd0-7635-8135-ccc7439f14a4",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccc9f07f166e": {
+			"01a296ae-bbd0-7635-8135-ccc89360edfd": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccca8166edd3",
-					"01a296ae-bbd0-7635-8135-cccbf0c3c4f4"
+					"01a296ae-bbd0-7635-8135-ccc9f07f166e",
+					"01a296ae-bbd0-7635-8135-ccca8166edd3"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccca8166edd3": {
+			"01a296ae-bbd0-7635-8135-ccc9f07f166e": {
 				"content": [
 					{
 						"text": "Living people and privacy",
@@ -572,7 +562,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-cccbf0c3c4f4": {
+			"01a296ae-bbd0-7635-8135-ccca8166edd3": {
 				"blocks": [
 					{
 						"content": [
@@ -590,7 +580,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cccc161d9087",
+						"id": "01a296ae-bbd0-7635-8135-cccbf0c3c4f4",
 						"type": "paragraph"
 					},
 					{
@@ -609,7 +599,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cccd45cc5f37",
+						"id": "01a296ae-bbd0-7635-8135-cccc161d9087",
 						"type": "paragraph"
 					},
 					{
@@ -619,7 +609,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccce3ff9d2f9",
+						"id": "01a296ae-bbd0-7635-8135-cccd45cc5f37",
 						"type": "paragraph"
 					},
 					{
@@ -629,20 +619,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cccfde4b1e0d",
+						"id": "01a296ae-bbd0-7635-8135-ccce3ff9d2f9",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccd0b0c79a97": {
+			"01a296ae-bbd0-7635-8135-cccfde4b1e0d": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccd12b6ed92d",
-					"01a296ae-bbd0-7635-8135-ccd2cc85ae15"
+					"01a296ae-bbd0-7635-8135-ccd0b0c79a97",
+					"01a296ae-bbd0-7635-8135-ccd12b6ed92d"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccd12b6ed92d": {
+			"01a296ae-bbd0-7635-8135-ccd0b0c79a97": {
 				"content": [
 					{
 						"text": "Copyright and license of text",
@@ -651,7 +641,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccd2cc85ae15": {
+			"01a296ae-bbd0-7635-8135-ccd12b6ed92d": {
 				"blocks": [
 					{
 						"content": [
@@ -669,7 +659,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccd36547b7e5",
+						"id": "01a296ae-bbd0-7635-8135-ccd2cc85ae15",
 						"type": "paragraph"
 					},
 					{
@@ -679,7 +669,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccd446c53cfd",
+						"id": "01a296ae-bbd0-7635-8135-ccd36547b7e5",
 						"type": "paragraph"
 					},
 					{
@@ -698,7 +688,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccd5f10f0cfd",
+						"id": "01a296ae-bbd0-7635-8135-ccd446c53cfd",
 						"type": "paragraph"
 					},
 					{
@@ -708,20 +698,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccd61efc4330",
+						"id": "01a296ae-bbd0-7635-8135-ccd5f10f0cfd",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccd7e65d3624": {
+			"01a296ae-bbd0-7635-8135-ccd61efc4330": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccd8e96e2197",
-					"01a296ae-bbd0-7635-8135-ccd9e0d59a70"
+					"01a296ae-bbd0-7635-8135-ccd7e65d3624",
+					"01a296ae-bbd0-7635-8135-ccd8e96e2197"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccd8e96e2197": {
+			"01a296ae-bbd0-7635-8135-ccd7e65d3624": {
 				"content": [
 					{
 						"text": "Reporting unlawful content",
@@ -730,7 +720,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccd9e0d59a70": {
+			"01a296ae-bbd0-7635-8135-ccd8e96e2197": {
 				"blocks": [
 					{
 						"content": [
@@ -739,7 +729,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccda162e764d",
+						"id": "01a296ae-bbd0-7635-8135-ccd9e0d59a70",
 						"type": "paragraph"
 					},
 					{
@@ -749,20 +739,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccdb66fe55c0",
+						"id": "01a296ae-bbd0-7635-8135-ccda162e764d",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccdc6c77bed0": {
+			"01a296ae-bbd0-7635-8135-ccdb66fe55c0": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccddb88d78e4",
-					"01a296ae-bbd0-7635-8135-ccde08be7e0e"
+					"01a296ae-bbd0-7635-8135-ccdc6c77bed0",
+					"01a296ae-bbd0-7635-8135-ccddb88d78e4"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccddb88d78e4": {
+			"01a296ae-bbd0-7635-8135-ccdc6c77bed0": {
 				"content": [
 					{
 						"text": "When rules are broken",
@@ -771,7 +761,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccde08be7e0e": {
+			"01a296ae-bbd0-7635-8135-ccddb88d78e4": {
 				"blocks": [
 					{
 						"content": [
@@ -780,7 +770,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccdf34b78019",
+						"id": "01a296ae-bbd0-7635-8135-ccde08be7e0e",
 						"type": "paragraph"
 					}
 				],

@@ -1,14 +1,8 @@
 {
 	"slug": "what-is-rhemon",
 	"category": "getting-started",
-	"related": [
-		"our-mission",
-		"development-status",
-		"getting-started",
-		"create-an-account",
-		"read-and-navigate-articles"
-	],
-	"updated_at": "2026-12-21T00:00:00Z",
+	"related": ["our-mission", "getting-started", "create-an-account", "read-and-navigate-articles"],
+	"updated_at": "2026-12-27T00:00:00Z",
 	"document": {
 		"nodes": {
 			"01a299d3-8dd3-7460-8a85-bc938eb0cf0d": {
@@ -350,7 +344,7 @@
 			"01a299d3-8dd4-7484-b9e9-62913b52ef65": {
 				"content": [
 					{
-						"text": "Was du heute tun kannst",
+						"text": "Was du tun kannst",
 						"type": "text"
 					}
 				],
@@ -361,7 +355,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon ist in einer frühen Entwicklungsphase. In der Webanwendung kannst du derzeit:",
+								"text": "Auf Rhemon kannst du:",
 								"type": "text"
 							}
 						],
@@ -423,7 +417,7 @@
 					{
 						"content": [
 							{
-								"text": "Artikel im Browser zu schreiben ist für die Öffentlichkeit noch nicht geöffnet. Die Seite Entwicklungsstand beschreibt, was verfügbar ist, woran gearbeitet wird und was geplant ist.",
+								"text": "Was Mitglieder in der Closed Alpha tun können, erklärt die Seite Closed Alpha.",
 								"type": "text"
 							}
 						],

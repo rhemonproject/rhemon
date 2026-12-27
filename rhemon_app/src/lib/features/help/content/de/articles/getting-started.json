@@ -2,7 +2,7 @@
 	"slug": "getting-started",
 	"category": "getting-started",
 	"related": ["what-is-rhemon", "image-credits"],
-	"updated_at": "2026-12-21T00:00:00Z",
+	"updated_at": "2026-12-27T00:00:00Z",
 	"document": {
 		"nodes": {
 			"01a296ae-bb99-74aa-908a-fc70ce84df9e": {
@@ -11,11 +11,11 @@
 					"01a296ae-bb9a-7154-9065-e0123e60d31c",
 					"01a296ae-bb9a-7154-9065-e015dcecaa2f",
 					"01a296ae-bb9a-7154-9065-e01a85799972",
-					"01a296ae-bb9a-7154-9065-e01f937bbb4d",
-					"01a296ae-bb9a-7154-9065-e024f7790a3c",
-					"01a296ae-bb9a-7154-9065-e02ff9851f27",
-					"01a296ae-bb9a-7154-9065-e039694f3158",
-					"01a296ae-bb9a-7154-9065-e03fee8eabed"
+					"01a296ae-bb9a-7154-9065-e01e45e51a4f",
+					"01a296ae-bb9a-7154-9065-e0239a8ad052",
+					"01a296ae-bb9a-7154-9065-e02eab6cc941",
+					"01a296ae-bb9a-7154-9065-e038cae9355d",
+					"01a296ae-bb9a-7154-9065-e03e139d5c00"
 				],
 				"type": "article"
 			},
@@ -121,28 +121,18 @@
 						],
 						"id": "01a296ae-bb9a-7154-9065-e01dae7d650a",
 						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "Im Browser zu schreiben und zu gestalten ist für die Öffentlichkeit noch nicht geöffnet.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bb9a-7154-9065-e01e45e51a4f",
-						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bb9a-7154-9065-e01f937bbb4d": {
+			"01a296ae-bb9a-7154-9065-e01e45e51a4f": {
 				"children": [
-					"01a296ae-bb9a-7154-9065-e020cc1402a2",
-					"01a296ae-bb9a-7154-9065-e021d7d3846c"
+					"01a296ae-bb9a-7154-9065-e01f937bbb4d",
+					"01a296ae-bb9a-7154-9065-e020cc1402a2"
 				],
 				"type": "section"
 			},
-			"01a296ae-bb9a-7154-9065-e020cc1402a2": {
+			"01a296ae-bb9a-7154-9065-e01f937bbb4d": {
 				"content": [
 					{
 						"text": "Fünf Arten von Texten",
@@ -151,7 +141,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bb9a-7154-9065-e021d7d3846c": {
+			"01a296ae-bb9a-7154-9065-e020cc1402a2": {
 				"blocks": [
 					{
 						"content": [
@@ -225,7 +215,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e022864b0406",
+						"id": "01a296ae-bb9a-7154-9065-e021d7d3846c",
 						"type": "paragraph"
 					},
 					{
@@ -235,20 +225,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e0239a8ad052",
+						"id": "01a296ae-bb9a-7154-9065-e022864b0406",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bb9a-7154-9065-e024f7790a3c": {
+			"01a296ae-bb9a-7154-9065-e0239a8ad052": {
 				"children": [
-					"01a296ae-bb9a-7154-9065-e02547702d5d",
-					"01a296ae-bb9a-7154-9065-e026ee1ad720"
+					"01a296ae-bb9a-7154-9065-e024f7790a3c",
+					"01a296ae-bb9a-7154-9065-e02547702d5d"
 				],
 				"type": "section"
 			},
-			"01a296ae-bb9a-7154-9065-e02547702d5d": {
+			"01a296ae-bb9a-7154-9065-e024f7790a3c": {
 				"content": [
 					{
 						"text": "Die wenigen Dinge, auf die es wirklich ankommt",
@@ -257,10 +247,10 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bb9a-7154-9065-e026ee1ad720": {
+			"01a296ae-bb9a-7154-9065-e02547702d5d": {
 				"blocks": [
 					{
-						"id": "01a296ae-bb9a-7154-9065-e027b5d735cf",
+						"id": "01a296ae-bb9a-7154-9065-e026ee1ad720",
 						"items": [
 							{
 								"content": [
@@ -278,7 +268,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bb9a-7154-9065-e02839dc5453"
+								"id": "01a296ae-bb9a-7154-9065-e027b5d735cf"
 							},
 							{
 								"content": [
@@ -296,7 +286,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bb9a-7154-9065-e0295417b189"
+								"id": "01a296ae-bb9a-7154-9065-e02839dc5453"
 							},
 							{
 								"content": [
@@ -314,7 +304,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bb9a-7154-9065-e02abf9f1879"
+								"id": "01a296ae-bb9a-7154-9065-e0295417b189"
 							},
 							{
 								"content": [
@@ -332,7 +322,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bb9a-7154-9065-e02bc392d9a2"
+								"id": "01a296ae-bb9a-7154-9065-e02abf9f1879"
 							},
 							{
 								"content": [
@@ -350,7 +340,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bb9a-7154-9065-e02c8870f50f"
+								"id": "01a296ae-bb9a-7154-9065-e02bc392d9a2"
 							},
 							{
 								"content": [
@@ -368,7 +358,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bb9a-7154-9065-e02d25b56a0b"
+								"id": "01a296ae-bb9a-7154-9065-e02c8870f50f"
 							},
 							{
 								"content": [
@@ -386,7 +376,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bb9a-7154-9065-e02eab6cc941"
+								"id": "01a296ae-bb9a-7154-9065-e02d25b56a0b"
 							}
 						],
 						"ordered": true,
@@ -395,14 +385,14 @@
 				],
 				"type": "text"
 			},
-			"01a296ae-bb9a-7154-9065-e02ff9851f27": {
+			"01a296ae-bb9a-7154-9065-e02eab6cc941": {
 				"children": [
-					"01a296ae-bb9a-7154-9065-e030b826b3fb",
-					"01a296ae-bb9a-7154-9065-e0311d84135f"
+					"01a296ae-bb9a-7154-9065-e02ff9851f27",
+					"01a296ae-bb9a-7154-9065-e030b826b3fb"
 				],
 				"type": "section"
 			},
-			"01a296ae-bb9a-7154-9065-e030b826b3fb": {
+			"01a296ae-bb9a-7154-9065-e02ff9851f27": {
 				"content": [
 					{
 						"text": "Dein Artikel ist offen",
@@ -411,7 +401,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bb9a-7154-9065-e0311d84135f": {
+			"01a296ae-bb9a-7154-9065-e030b826b3fb": {
 				"blocks": [
 					{
 						"content": [
@@ -420,11 +410,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e03261f85a8f",
+						"id": "01a296ae-bb9a-7154-9065-e0311d84135f",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bb9a-7154-9065-e033827fa5a5",
+						"id": "01a296ae-bb9a-7154-9065-e03261f85a8f",
 						"items": [
 							{
 								"content": [
@@ -433,7 +423,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bb9a-7154-9065-e034222061bb"
+								"id": "01a296ae-bb9a-7154-9065-e033827fa5a5"
 							},
 							{
 								"content": [
@@ -442,7 +432,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bb9a-7154-9065-e035bc8a9908"
+								"id": "01a296ae-bb9a-7154-9065-e034222061bb"
 							}
 						],
 						"ordered": false,
@@ -455,7 +445,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e036a2bc352c",
+						"id": "01a296ae-bb9a-7154-9065-e035bc8a9908",
 						"type": "paragraph"
 					},
 					{
@@ -465,7 +455,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e03721d8565c",
+						"id": "01a296ae-bb9a-7154-9065-e036a2bc352c",
 						"type": "paragraph"
 					},
 					{
@@ -475,20 +465,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e038cae9355d",
+						"id": "01a296ae-bb9a-7154-9065-e03721d8565c",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bb9a-7154-9065-e039694f3158": {
+			"01a296ae-bb9a-7154-9065-e038cae9355d": {
 				"children": [
-					"01a296ae-bb9a-7154-9065-e03a135ed285",
-					"01a296ae-bb9a-7154-9065-e03be14cd4c0"
+					"01a296ae-bb9a-7154-9065-e039694f3158",
+					"01a296ae-bb9a-7154-9065-e03a135ed285"
 				],
 				"type": "section"
 			},
-			"01a296ae-bb9a-7154-9065-e03a135ed285": {
+			"01a296ae-bb9a-7154-9065-e039694f3158": {
 				"content": [
 					{
 						"text": "Wenn etwas nicht stimmt",
@@ -497,16 +487,16 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bb9a-7154-9065-e03be14cd4c0": {
+			"01a296ae-bb9a-7154-9065-e03a135ed285": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "Korrigiere es und sag, was du korrigiert hast. Wenn eine Version vorher besser war, stelle sie wieder her. Artikel bearbeiten und Versionen wiederherstellen ist im Browser noch nicht möglich. Beides kommt mit Rhemon Studio.",
+								"text": "Korrigiere es und sag, was du korrigiert hast. Wenn eine Version vorher besser war, stelle sie wieder her.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e03c0d9e5b26",
+						"id": "01a296ae-bb9a-7154-9065-e03be14cd4c0",
 						"type": "paragraph"
 					},
 					{
@@ -516,7 +506,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e03d102cda8f",
+						"id": "01a296ae-bb9a-7154-9065-e03c0d9e5b26",
 						"type": "paragraph"
 					},
 					{
@@ -526,20 +516,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e03e139d5c00",
+						"id": "01a296ae-bb9a-7154-9065-e03d102cda8f",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bb9a-7154-9065-e03fee8eabed": {
+			"01a296ae-bb9a-7154-9065-e03e139d5c00": {
 				"children": [
-					"01a296ae-bb9a-7154-9065-e040c072a1b8",
-					"01a296ae-bb9a-7154-9065-e041087e23d7"
+					"01a296ae-bb9a-7154-9065-e03fee8eabed",
+					"01a296ae-bb9a-7154-9065-e040c072a1b8"
 				],
 				"type": "section"
 			},
-			"01a296ae-bb9a-7154-9065-e040c072a1b8": {
+			"01a296ae-bb9a-7154-9065-e03fee8eabed": {
 				"content": [
 					{
 						"text": "Details gewünscht?",
@@ -548,7 +538,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bb9a-7154-9065-e041087e23d7": {
+			"01a296ae-bb9a-7154-9065-e040c072a1b8": {
 				"blocks": [
 					{
 						"content": [
@@ -557,7 +547,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e04208521d4c",
+						"id": "01a296ae-bb9a-7154-9065-e041087e23d7",
 						"type": "paragraph"
 					},
 					{
@@ -567,7 +557,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e0437dbae1b8",
+						"id": "01a296ae-bb9a-7154-9065-e04208521d4c",
 						"type": "paragraph"
 					}
 				],

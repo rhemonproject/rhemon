@@ -1,7 +1,7 @@
 {
 	"slug": "community-guidelines",
-	"status": "draft",
-	"updated_at": "2026-12-21T00:00:00Z",
+	"status": "in-force",
+	"updated_at": "2026-12-27T00:00:00Z",
 	"document": {
 		"nodes": {
 			"01a299d3-8e20-700a-b750-43c8b864388a": {
@@ -972,7 +972,7 @@
 										]
 									},
 									{
-										"text": " There is no way to report this on Rhemon yet.",
+										"text": " The Report content page is meant for unlawful content only.",
 										"type": "text"
 									}
 								],
@@ -995,7 +995,7 @@
 					{
 						"content": [
 							{
-								"text": "Editing articles and restoring versions in the browser are not available yet. They come with Rhemon Studio. Until then, you can read the history, compare versions and report unlawful content in the browser, but not correct an article yourself.",
+								"text": "Articles are corrected and earlier versions restored in Rhemon Studio, which is not part of the Closed Alpha. In the Closed Alpha, you can read the history, compare versions and report unlawful content, but not correct an article yourself.",
 								"type": "text"
 							}
 						],

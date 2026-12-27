@@ -1,7 +1,7 @@
 {
 	"slug": "community-guidelines",
-	"status": "draft",
-	"updated_at": "2026-12-21T00:00:00Z",
+	"status": "in-force",
+	"updated_at": "2026-12-27T00:00:00Z",
 	"document": {
 		"nodes": {
 			"01a299d3-8e20-700a-b750-43c8b864388a": {
@@ -972,7 +972,7 @@
 										]
 									},
 									{
-										"text": " Dafür gibt es auf Rhemon noch keinen Meldeweg.",
+										"text": " Die Seite Inhalte melden ist nur für rechtswidrige Inhalte gedacht.",
 										"type": "text"
 									}
 								],
@@ -995,7 +995,7 @@
 					{
 						"content": [
 							{
-								"text": "Artikel bearbeiten und Versionen wiederherstellen ist im Browser noch nicht möglich. Beides kommt mit Rhemon Studio. Bis dahin kannst du im Browser die Versionsgeschichte lesen, Versionen vergleichen und rechtswidrige Inhalte melden, aber einen Artikel nicht selbst korrigieren.",
+								"text": "Artikel werden in Rhemon Studio korrigiert und frühere Versionen dort wiederhergestellt; Studio ist nicht Teil der Closed Alpha. In der Closed Alpha kannst du die Versionsgeschichte lesen, Versionen vergleichen und rechtswidrige Inhalte melden, aber einen Artikel nicht selbst korrigieren.",
 								"type": "text"
 							}
 						],

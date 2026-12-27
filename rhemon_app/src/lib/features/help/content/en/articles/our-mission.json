@@ -1,8 +1,8 @@
 {
 	"slug": "our-mission",
 	"category": "getting-started",
-	"related": ["what-is-rhemon", "development-status", "give-feedback"],
-	"updated_at": "2026-12-21T00:00:00Z",
+	"related": ["what-is-rhemon", "give-feedback"],
+	"updated_at": "2026-12-27T00:00:00Z",
 	"document": {
 		"nodes": {
 			"01a299d3-8dda-7078-957b-e902400eda49": {
@@ -12,7 +12,7 @@
 					"01a299d3-8dda-7078-957b-e9063d6274da",
 					"01a299d3-8dda-7078-957b-e90bba1e784f",
 					"01a299d3-8dda-7078-957b-e9176eca5956",
-					"01a299d3-8dda-7078-957b-e9215f8ddd7c"
+					"01a299d3-8dda-7078-957b-e920be9744c0"
 				],
 				"type": "article"
 			},
@@ -255,7 +255,7 @@
 			"01a299d3-8dda-7078-957b-e918209842be": {
 				"content": [
 					{
-						"text": "What we are working towards",
+						"text": "What this means in practice",
 						"type": "text"
 					}
 				],
@@ -264,17 +264,7 @@
 			"01a299d3-8dda-7078-957b-e9194c6d0cec": {
 				"blocks": [
 					{
-						"content": [
-							{
-								"text": "These are goals. They are not reached yet, or only in part.",
-								"type": "text"
-							}
-						],
 						"id": "01a299d3-8dda-7078-957b-e91a3e3e44a8",
-						"type": "paragraph"
-					},
-					{
-						"id": "01a299d3-8dda-7078-957b-e91b3e3f0dd1",
 						"items": [
 							{
 								"content": [
@@ -288,11 +278,11 @@
 										]
 									},
 									{
-										"text": " The editors are not open to the public yet, and Rhemon Studio still needs a large screen. A simple editor makes corrections possible without a design tool.",
+										"text": " Next to Rhemon Studio, a simple editor makes corrections possible without a design tool.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91cc5ab1f49"
+								"id": "01a299d3-8dda-7078-957b-e91b3e3f0dd1"
 							},
 							{
 								"content": [
@@ -306,11 +296,11 @@
 										]
 									},
 									{
-										"text": " You should be able to take your content with you. Today, articles can be read through a public interface, and you can download the data of your own account in the settings. A download of all articles at once does not exist yet.",
+										"text": " You can take your content with you: articles can be read through a public interface, and you can download the data of your own account in the settings.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91dcf093351"
+								"id": "01a299d3-8dda-7078-957b-e91cc5ab1f49"
 							},
 							{
 								"content": [
@@ -324,11 +314,11 @@
 										]
 									},
 									{
-										"text": " We want Rhemon to run on servers in Europe. Rhemon is not open to the public yet.",
+										"text": " Rhemon runs on servers in Europe.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91edf6d62b2"
+								"id": "01a299d3-8dda-7078-957b-e91dcf093351"
 							},
 							{
 								"content": [
@@ -342,11 +332,11 @@
 										]
 									},
 									{
-										"text": " Everyone can see recent changes, compare versions and read the discussion of an article. Writing at the same time in one article is not possible yet.",
+										"text": " Everyone can see recent changes, compare versions and read the discussion of an article.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91f3f75abd2"
+								"id": "01a299d3-8dda-7078-957b-e91edf6d62b2"
 							},
 							{
 								"content": [
@@ -360,11 +350,11 @@
 										]
 									},
 									{
-										"text": " Knowledge needs software that lasts. Rhemon is still young, has no releases yet and has to earn this trust.",
+										"text": " Knowledge needs software that lasts. Rhemon is built to be maintained for many years, in the open.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e920be9744c0"
+								"id": "01a299d3-8dda-7078-957b-e91f3f75abd2"
 							}
 						],
 						"ordered": false,
@@ -373,14 +363,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8dda-7078-957b-e9215f8ddd7c": {
+			"01a299d3-8dda-7078-957b-e920be9744c0": {
 				"children": [
-					"01a299d3-8dda-7078-957b-e9223e708dbf",
-					"01a299d3-8dda-7078-957b-e9239e039906"
+					"01a299d3-8dda-7078-957b-e9215f8ddd7c",
+					"01a299d3-8dda-7078-957b-e9223e708dbf"
 				],
 				"type": "section"
 			},
-			"01a299d3-8dda-7078-957b-e9223e708dbf": {
+			"01a299d3-8dda-7078-957b-e9215f8ddd7c": {
 				"content": [
 					{
 						"text": "Hold us to it",
@@ -389,7 +379,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8dda-7078-957b-e9239e039906": {
+			"01a299d3-8dda-7078-957b-e9223e708dbf": {
 				"blocks": [
 					{
 						"content": [
@@ -412,7 +402,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8dda-7078-957b-e9244d5b65b5",
+						"id": "01a299d3-8dda-7078-957b-e9239e039906",
 						"type": "paragraph"
 					}
 				],

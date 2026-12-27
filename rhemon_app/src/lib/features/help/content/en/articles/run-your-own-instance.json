@@ -201,7 +201,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon has no releases yet and is not ready for production use. For a public instance, the repository contains an additional configuration. You need at least a domain with HTTPS, strong passwords, backups, a mail server, a contact for reports about unlawful content and a separate storage location that records removed content. The ",
+								"text": "Rhemon has no versioned releases: self-hosted installations follow the main branch, so read the changes before every update. For a public instance, the repository contains an additional configuration. You need at least a domain with HTTPS, strong passwords, backups, a mail server, a contact for reports about unlawful content and a separate storage location that records removed content. The ",
 								"type": "text"
 							},
 							{

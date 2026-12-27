@@ -2,7 +2,7 @@
 	"slug": "give-feedback",
 	"category": "troubleshooting",
 	"related": ["report-content", "private-alpha"],
-	"updated_at": "2026-12-21T00:00:00Z",
+	"updated_at": "2026-12-27T00:00:00Z",
 	"document": {
 		"nodes": {
 			"01a299d3-8e0e-7576-9f57-24b16e942220": {
@@ -207,7 +207,7 @@
 										]
 									},
 									{
-										"text": " Weise in der Diskussion des Artikels darauf hin. Sobald das Schreiben im Browser verfügbar ist, kannst du den Artikel auch selbst korrigieren oder eine frühere Version wiederherstellen.",
+										"text": " Weise in der Diskussion des Artikels darauf hin.",
 										"type": "text"
 									}
 								],

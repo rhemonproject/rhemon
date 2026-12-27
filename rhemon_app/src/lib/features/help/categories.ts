@@ -69,12 +69,7 @@ export const HELP_CATEGORY_SLUGS = Object.keys(HELP_CATEGORIES) as HelpCategoryS
 export const POLICIES_CATEGORY = 'policies-guidelines' satisfies HelpCategorySlug;
 
 export const LEADING_ENTRIES: Partial<Record<HelpCategorySlug, readonly string[]>> = {
-	'getting-started': [
-		'what-is-rhemon',
-		'getting-started',
-		'create-an-account',
-		'development-status'
-	],
+	'getting-started': ['what-is-rhemon', 'getting-started', 'create-an-account', 'private-alpha'],
 	'policies-guidelines': [
 		'community-guidelines',
 		'editorial-philosophy',

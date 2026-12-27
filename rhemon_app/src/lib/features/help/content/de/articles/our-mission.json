@@ -1,8 +1,8 @@
 {
 	"slug": "our-mission",
 	"category": "getting-started",
-	"related": ["what-is-rhemon", "development-status", "give-feedback"],
-	"updated_at": "2026-12-21T00:00:00Z",
+	"related": ["what-is-rhemon", "give-feedback"],
+	"updated_at": "2026-12-27T00:00:00Z",
 	"document": {
 		"nodes": {
 			"01a299d3-8dda-7078-957b-e902400eda49": {
@@ -12,7 +12,7 @@
 					"01a299d3-8dda-7078-957b-e9063d6274da",
 					"01a299d3-8dda-7078-957b-e90bba1e784f",
 					"01a299d3-8dda-7078-957b-e9176eca5956",
-					"01a299d3-8dda-7078-957b-e9215f8ddd7c"
+					"01a299d3-8dda-7078-957b-e920be9744c0"
 				],
 				"type": "article"
 			},
@@ -255,7 +255,7 @@
 			"01a299d3-8dda-7078-957b-e918209842be": {
 				"content": [
 					{
-						"text": "Woran wir arbeiten",
+						"text": "Was das konkret heißt",
 						"type": "text"
 					}
 				],
@@ -264,17 +264,7 @@
 			"01a299d3-8dda-7078-957b-e9194c6d0cec": {
 				"blocks": [
 					{
-						"content": [
-							{
-								"text": "Das sind Ziele. Sie sind noch nicht oder erst teilweise erreicht.",
-								"type": "text"
-							}
-						],
 						"id": "01a299d3-8dda-7078-957b-e91a3e3e44a8",
-						"type": "paragraph"
-					},
-					{
-						"id": "01a299d3-8dda-7078-957b-e91b3e3f0dd1",
 						"items": [
 							{
 								"content": [
@@ -288,11 +278,11 @@
 										]
 									},
 									{
-										"text": " Die Editoren sind für die Öffentlichkeit noch nicht geöffnet, und Rhemon Studio braucht noch einen großen Bildschirm. Ein einfacher Editor macht Korrekturen auch ohne Gestaltungswerkzeug möglich.",
+										"text": " Neben Rhemon Studio macht ein einfacher Editor Korrekturen auch ohne Gestaltungswerkzeug möglich.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91cc5ab1f49"
+								"id": "01a299d3-8dda-7078-957b-e91b3e3f0dd1"
 							},
 							{
 								"content": [
@@ -306,11 +296,11 @@
 										]
 									},
 									{
-										"text": " Du sollst deine Inhalte mitnehmen können. Heute lassen sich Artikel über eine öffentliche Schnittstelle lesen, und die Daten deines eigenen Kontos kannst du in den Einstellungen herunterladen. Alle Artikel auf einmal herunterladen lässt sich noch nicht.",
+										"text": " Du kannst deine Inhalte mitnehmen: Artikel lassen sich über eine öffentliche Schnittstelle lesen, und die Daten deines eigenen Kontos kannst du in den Einstellungen herunterladen.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91dcf093351"
+								"id": "01a299d3-8dda-7078-957b-e91cc5ab1f49"
 							},
 							{
 								"content": [
@@ -324,11 +314,11 @@
 										]
 									},
 									{
-										"text": " Rhemon soll auf Servern in Europa laufen. Öffentlich zugänglich ist Rhemon noch nicht.",
+										"text": " Rhemon läuft auf Servern in Europa.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91edf6d62b2"
+								"id": "01a299d3-8dda-7078-957b-e91dcf093351"
 							},
 							{
 								"content": [
@@ -342,11 +332,11 @@
 										]
 									},
 									{
-										"text": " Alle können letzte Änderungen sehen, Versionen vergleichen und die Diskussion zu einem Artikel lesen. Gleichzeitig an einem Artikel zu schreiben ist noch nicht möglich.",
+										"text": " Alle können letzte Änderungen sehen, Versionen vergleichen und die Diskussion zu einem Artikel lesen.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91f3f75abd2"
+								"id": "01a299d3-8dda-7078-957b-e91edf6d62b2"
 							},
 							{
 								"content": [
@@ -360,11 +350,11 @@
 										]
 									},
 									{
-										"text": " Wissen braucht Software, die Bestand hat. Rhemon ist noch jung, hat noch keine veröffentlichte Version und muss sich dieses Vertrauen erst verdienen.",
+										"text": " Wissen braucht Software, die Bestand hat. Rhemon wird offen entwickelt und ist darauf ausgelegt, über viele Jahre gepflegt zu werden.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e920be9744c0"
+								"id": "01a299d3-8dda-7078-957b-e91f3f75abd2"
 							}
 						],
 						"ordered": false,
@@ -373,14 +363,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8dda-7078-957b-e9215f8ddd7c": {
+			"01a299d3-8dda-7078-957b-e920be9744c0": {
 				"children": [
-					"01a299d3-8dda-7078-957b-e9223e708dbf",
-					"01a299d3-8dda-7078-957b-e9239e039906"
+					"01a299d3-8dda-7078-957b-e9215f8ddd7c",
+					"01a299d3-8dda-7078-957b-e9223e708dbf"
 				],
 				"type": "section"
 			},
-			"01a299d3-8dda-7078-957b-e9223e708dbf": {
+			"01a299d3-8dda-7078-957b-e9215f8ddd7c": {
 				"content": [
 					{
 						"text": "Nimm uns beim Wort",
@@ -389,7 +379,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8dda-7078-957b-e9239e039906": {
+			"01a299d3-8dda-7078-957b-e9223e708dbf": {
 				"blocks": [
 					{
 						"content": [
@@ -412,7 +402,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8dda-7078-957b-e9244d5b65b5",
+						"id": "01a299d3-8dda-7078-957b-e9239e039906",
 						"type": "paragraph"
 					}
 				],

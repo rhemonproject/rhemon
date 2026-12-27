@@ -201,7 +201,7 @@
 					{
 						"content": [
 							{
-								"text": "Von Rhemon gibt es noch keine offiziell veröffentlichte Version, und es ist noch nicht für den Produktivbetrieb bereit. Für eine öffentliche Instanz enthält das Repository eine zusätzliche Konfiguration. Du brauchst mindestens eine Domain mit HTTPS, starke Passwörter, Backups, einen Mailserver, einen Kontakt für Meldungen über rechtswidrige Inhalte und einen getrennten Speicherort, der entfernte Inhalte verzeichnet. Die ",
+								"text": "Rhemon erscheint ohne versionierte Releases: Eigene Installationen folgen dem Hauptzweig, lies deshalb vor jedem Update die Änderungen. Für eine öffentliche Instanz enthält das Repository eine zusätzliche Konfiguration. Du brauchst mindestens eine Domain mit HTTPS, starke Passwörter, Backups, einen Mailserver, einen Kontakt für Meldungen über rechtswidrige Inhalte und einen getrennten Speicherort, der entfernte Inhalte verzeichnet. Die ",
 								"type": "text"
 							},
 							{

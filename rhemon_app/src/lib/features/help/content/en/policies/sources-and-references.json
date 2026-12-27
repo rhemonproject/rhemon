@@ -1,7 +1,7 @@
 {
 	"slug": "sources-and-references",
-	"status": "draft",
-	"updated_at": "2026-12-21T00:00:00Z",
+	"status": "in-force",
+	"updated_at": "2026-12-27T00:00:00Z",
 	"document": {
 		"nodes": {
 			"01a296ae-bbb8-71b7-bb72-6a017c2ee83e": {
@@ -1082,7 +1082,7 @@
 					{
 						"content": [
 							{
-								"text": "In the browser, you add, edit and cite sources in the simple editor or in Rhemon Studio. Neither editor is available yet.",
+								"text": "In the browser, you add, edit and cite sources in the simple editor or in Rhemon Studio.",
 								"type": "text"
 							}
 						],

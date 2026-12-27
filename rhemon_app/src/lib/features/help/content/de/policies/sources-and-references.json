@@ -1,7 +1,7 @@
 {
 	"slug": "sources-and-references",
-	"status": "draft",
-	"updated_at": "2026-12-21T00:00:00Z",
+	"status": "in-force",
+	"updated_at": "2026-12-27T00:00:00Z",
 	"document": {
 		"nodes": {
 			"01a296ae-bbb8-71b7-bb72-6a017c2ee83e": {
@@ -1082,7 +1082,7 @@
 					{
 						"content": [
 							{
-								"text": "Im Browser fügst du Quellen im einfachen Editor oder in Rhemon Studio hinzu, bearbeitest sie dort und belegst damit den Text. Beide Editoren sind noch nicht verfügbar.",
+								"text": "Im Browser fügst du Quellen im einfachen Editor oder in Rhemon Studio hinzu, bearbeitest sie dort und belegst damit den Text.",
 								"type": "text"
 							}
 						],
