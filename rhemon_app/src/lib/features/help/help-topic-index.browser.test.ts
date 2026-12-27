@@ -33,7 +33,35 @@ afterEach(async () => {
 	await unmount(mounted);
 });
 
+function article(slug: string): HelpTopic['entries'][number] {
+	return {
+		kind: 'article',
+		slug,
+		title: slug,
+		summary: '',
+		category: 'getting-started',
+		draft: false
+	};
+}
+
 describe('HelpTopicIndex', () => {
+	it('lists three articles and links to the rest of a larger topic', () => {
+		const topics: HelpTopic[] = [
+			{ category: 'getting-started', entries: ['a', 'b', 'c', 'd'].map(article) },
+			{ category: 'troubleshooting', entries: ['e'].map(article) },
+			{ category: 'community', entries: [] }
+		];
+		mounted = mount(HelpTopicIndex, { target: document.body, props: { topics } });
+
+		const cards = [...document.querySelectorAll<HTMLElement>('.topic')];
+		expect(cards.map((card) => card.querySelectorAll('li').length)).toEqual([3, 1]);
+		expect(cards.map((card) => card.querySelector('.all')?.textContent.trim())).toEqual([
+			'All 4 articles',
+			'Open topic'
+		]);
+		expect(query('.planned').textContent).toContain('Community');
+	});
+
 	it.each([
 		[320, '100%'],
 		[320, '200%'],
