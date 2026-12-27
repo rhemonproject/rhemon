@@ -20,7 +20,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { Change } from './api.ts';
 	import { toAddressChangeText, toArticleVersion } from './details.ts';
-	import { describeChangeKind, readChangeKindTone } from './kinds.ts';
+	import ChangeKindTag from './ChangeKindTag.svelte';
 
 	interface Props {
 		change: Change;
@@ -58,7 +58,7 @@
 		{/if}
 	</p>
 	<p class="act">
-		<span class={['kind', readChangeKindTone(change.kind)]}>{describeChangeKind(change.kind)}</span>
+		<span class="kind"><ChangeKindTag kind={change.kind} /></span>
 		{#if showsActor}
 			<span class="actor">
 				{#if change.actor}
@@ -206,36 +206,8 @@
 		grid-column: article / -1;
 	}
 
-	.kind:not(.edited) {
-		padding-inline: var(--space-1);
-		border-radius: var(--radius-sm);
-		font-size: var(--font-size-xs);
-		font-weight: var(--font-weight-medium);
-		white-space: nowrap;
-	}
-
 	.kind:not(:last-child) {
 		margin-inline-end: var(--space-2);
-	}
-
-	.created {
-		background-color: color-mix(in srgb, var(--color-success) 14%, transparent);
-		color: var(--color-success);
-	}
-
-	.restored {
-		background-color: color-mix(in srgb, var(--color-warning) 16%, transparent);
-		color: var(--color-warning);
-	}
-
-	.translation {
-		background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
-		color: var(--color-accent);
-	}
-
-	.metadata {
-		background-color: var(--color-surface-muted);
-		color: var(--color-text-muted);
 	}
 
 	.links {
@@ -337,7 +309,7 @@
 			margin-inline-end: 0;
 		}
 
-		.kind:not(.edited) {
+		.kind {
 			justify-self: start;
 		}
 

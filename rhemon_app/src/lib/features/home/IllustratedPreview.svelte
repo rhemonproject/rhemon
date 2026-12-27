@@ -66,6 +66,10 @@
 		align-content: start;
 	}
 
+	.entry:hover {
+		--preview-brightness: 1.06;
+	}
+
 	.failed {
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-areas: 'title' 'excerpt' 'facts';

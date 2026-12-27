@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import Shuffle from '@lucide/svelte/icons/shuffle';
 	import { resolve } from '$app/paths';
 	import { resolveArticlePath } from '#lib/features/articles/address.ts';
 	import { displayArticleTitle, isTitleMissing } from '#lib/features/articles/title.ts';
@@ -17,10 +18,13 @@
 </script>
 
 <HomeSection id="discover" title={m.home_discover_title()}>
-	<p class="random">
-		<a href={resolve('/random')}>{m.navigation_random_article()}</a>
-		<span>{m.home_discover_random()}</span>
-	</p>
+	<a class="random" href={resolve('/random')}>
+		<Shuffle class="random-icon" aria-hidden="true" />
+		<span class="random-text">
+			<strong>{m.navigation_random_article()}</strong>
+			<span>{m.home_discover_random()}</span>
+		</span>
+	</a>
 	{#if groups.length > 0}
 		<div class="languages">
 			<h3>{m.home_discover_languages()}</h3>
@@ -54,24 +58,46 @@
 <style>
 	.random {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 0 var(--space-3);
-	}
-
-	.random a {
-		font-weight: var(--font-weight-semibold);
+		align-items: center;
+		gap: var(--space-3);
+		padding: var(--space-3) var(--space-4);
+		border: var(--border-width-thin) solid var(--color-border);
+		border-radius: var(--radius-md);
+		color: var(--color-text);
 		text-decoration: none;
+		transition:
+			border-color var(--duration-fast) var(--easing-standard),
+			background-color var(--duration-fast) var(--easing-standard);
 	}
 
-	.random a:hover,
-	li a:hover {
-		text-decoration: underline;
+	.random:hover {
+		border-color: var(--color-control-border);
+		background-color: var(--color-surface-muted);
 	}
 
-	.random span {
+	.random :global(.random-icon) {
+		flex: none;
+		inline-size: var(--size-icon);
+		block-size: var(--size-icon);
+		color: var(--color-brand-text);
+	}
+
+	.random-text {
+		display: grid;
+		gap: calc(var(--space-1) / 2);
+	}
+
+	.random-text strong {
+		font-weight: var(--font-weight-semibold);
+	}
+
+	.random-text span {
 		color: var(--color-text-muted);
 		font-size: var(--font-size-meta);
+	}
+
+	li a:hover {
+		text-decoration: underline;
 	}
 
 	.languages {

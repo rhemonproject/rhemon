@@ -56,6 +56,20 @@ describe('home page', () => {
 		expect(changes.body).toContain('href="/changes"');
 	});
 
+	it('loads the newest created articles apart from all changes', async () => {
+		const searches: string[] = [];
+		const recordingFetch: ApiFetch = (input) => {
+			const url = new URL(input instanceof Request ? input.url : input, 'https://rhemon.test');
+			if (url.pathname === '/api/v1/changes') searches.push(url.search);
+			return fetch(input);
+		};
+
+		const data = await load({ fetch: recordingFetch } as unknown as Parameters<typeof load>[0]);
+
+		expect(searches.sort()).toEqual(['?kind=created&limit=4', '?limit=5']);
+		expect(data.newArticles.ok).toBe(true);
+	});
+
 	it('keeps the previews only on the entries it shows', async () => {
 		const listEntry = (index: number) => ({
 			id: `01a28e00-0000-7000-8000-0000000001${String(index).padStart(2, '0')}`,

@@ -255,7 +255,7 @@ describe('change kind tags', () => {
 		);
 		await openPage(1280, ChangesPage, createData(changes));
 
-		const tags = [...document.querySelectorAll<HTMLElement>('main .kind')];
+		const tags = [...document.querySelectorAll<HTMLElement>('main .change-kind')];
 		expect(tags).toHaveLength(CHANGE_KINDS.length);
 		const backgrounds = new Set(tags.map((tag) => getComputedStyle(tag).backgroundColor));
 		expect(backgrounds.size).toBe(5);

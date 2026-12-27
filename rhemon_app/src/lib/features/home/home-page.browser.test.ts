@@ -3,7 +3,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArticleListEntry, ArticleListImage } from '#lib/features/articles/api.ts';
 import type { Change } from '#lib/features/changes/api.ts';
-import { closePage, openPage, signOutTestAccount } from '#lib/testing/page-harness.ts';
+import {
+	closePage,
+	openPage,
+	signInTestAccount,
+	signOutTestAccount
+} from '#lib/testing/page-harness.ts';
 import HomePage from '../../../routes/+page.svelte';
 import type { ArticlePreview } from './previews.ts';
 
@@ -100,7 +105,12 @@ async function openHome(
 	await openPage(width, HomePage, {
 		params: {},
 		form: null,
-		data: { articles: articleList(articles), changes: changeList(changes), previews }
+		data: {
+			articles: articleList(articles),
+			changes: changeList(changes),
+			newArticles: changeList(changes.filter(({ kind }) => kind === 'created')),
+			previews
+		}
 	});
 }
 
@@ -138,6 +148,7 @@ describe('home page', () => {
 			'Recently updated',
 			'Discover',
 			'More articles',
+			'New articles',
 			'Recent changes',
 			'Contribute'
 		]);
@@ -154,6 +165,7 @@ describe('home page', () => {
 		expect(readSectionHeadings()).toEqual([
 			'Recently updated',
 			'Discover',
+			'New articles',
 			'Recent changes',
 			'Contribute'
 		]);
@@ -180,6 +192,7 @@ describe('home page', () => {
 			data: {
 				articles: { ok: false, failure: 'unavailable' },
 				changes: changeList([CHANGE]),
+				newArticles: { ok: false as const, failure: { kind: 'unreachable' as const } },
 				previews: []
 			}
 		});
@@ -189,6 +202,63 @@ describe('home page', () => {
 		);
 		expect(document.querySelector('#recently-updated button')?.textContent).toContain('Try again');
 		expect(document.querySelector('#recent-changes a[href="/articles/en/granite"]')).not.toBeNull();
+		expect(document.querySelector('#new-articles')?.textContent).toContain(
+			'The new articles could not be loaded right now.'
+		);
+	});
+
+	it.each(WIDTHS)('lists new articles apart from the recent changes at %i px', async (width) => {
+		const edit: Change = { ...CHANGE, id: `${CHANGE.id}-edit`, kind: 'edited' };
+		await openHome(
+			width,
+			[GRANITE, BASALT],
+			[illustrated(GRANITE, {}), { article: BASALT, excerpt: '' }],
+			[edit, CHANGE]
+		);
+
+		const newArticles = document.querySelector<HTMLElement>('#new-articles')!;
+		const recentChanges = document.querySelector<HTMLElement>('#recent-changes')!;
+		expect(newArticles.querySelectorAll('li')).toHaveLength(1);
+		expect(newArticles.querySelector('li img')).not.toBeNull();
+		expect(newArticles.querySelector('li')?.textContent).toContain('by ada');
+		expect(newArticles.querySelector('.more a')?.getAttribute('href')).toBe(
+			'/changes?kind=created'
+		);
+		expect(
+			[...recentChanges.querySelectorAll('.change-kind')].map((tag) => tag.textContent.trim())
+		).toEqual(['Edited', 'Created']);
+		const sideBySide =
+			newArticles.getBoundingClientRect().top === recentChanges.getBoundingClientRect().top;
+		expect(sideBySide).toBe(width >= 1280);
+		expect(document.querySelector('.contribute')!.getBoundingClientRect().top).toBeGreaterThan(
+			recentChanges.getBoundingClientRect().bottom
+		);
+		expect(scrollsSideways()).toBe(false);
+	});
+
+	it('offers a random article as a clear button', async () => {
+		await openHome(1280, [GRANITE], [{ article: GRANITE, excerpt: '' }], [CHANGE]);
+
+		const random = document.querySelector<HTMLElement>('#discover a.random')!;
+		expect(random.getAttribute('href')).toBe('/random');
+		expect(random.textContent.replace(/\s+/g, ' ').trim()).toBe(
+			'Random article Opens a published article chosen at random.'
+		);
+		expect(random.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+	});
+
+	it('asks signed-out readers to create an account while writing is closed', async () => {
+		await openHome(1280, [GRANITE], [{ article: GRANITE, excerpt: '' }], [CHANGE]);
+
+		const action = document.querySelector('.contribute a');
+		expect(action?.textContent.trim()).toBe('Create an account');
+		expect(action?.getAttribute('href')).toBe('/register');
+		expect(action?.querySelector('svg')).toBeNull();
+		await closePage();
+
+		signInTestAccount();
+		await openHome(1280, [GRANITE], [{ article: GRANITE, excerpt: '' }], [CHANGE]);
+		expect(document.querySelector('.contribute a')).toBeNull();
 	});
 
 	it.each(WIDTHS)('shows crops and contained images at %i px', async (width) => {

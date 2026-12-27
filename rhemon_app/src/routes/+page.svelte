@@ -12,6 +12,7 @@
 	import HomeSection from '#lib/features/home/HomeSection.svelte';
 	import LeadArticle from '#lib/features/home/LeadArticle.svelte';
 	import MorePreviews from '#lib/features/home/MorePreviews.svelte';
+	import NewArticles from '#lib/features/home/NewArticles.svelte';
 	import RecentChanges from '#lib/features/home/RecentChanges.svelte';
 	import SearchForm from '#lib/features/search/SearchForm.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -33,6 +34,7 @@
 		)
 	);
 	const changes = $derived(data.changes.ok ? data.changes.value.changes : []);
+	const newArticles = $derived(data.newArticles.ok ? data.newArticles.value.changes : []);
 	const isEmpty = $derived(
 		data.articles.ok && !arrangement.lead && data.changes.ok && changes.length === 0
 	);
@@ -80,9 +82,10 @@
 
 		{#if !isEmpty}
 			<div class="activity">
+				<NewArticles changes={newArticles} failed={!data.newArticles.ok} previews={data.previews} />
 				<RecentChanges {changes} failed={!data.changes.ok} />
-				<ContributeInvitation />
 			</div>
+			<ContributeInvitation />
 		{/if}
 	</div>
 </PageFrame>
@@ -132,14 +135,16 @@
 	}
 
 	@container home (width >= 48rem) {
-		.spotlight,
-		.activity {
+		.spotlight {
 			grid-template-columns: repeat(var(--grid-columns), minmax(0, 1fr));
 		}
 
-		.spotlight > :global(:first-child),
-		.activity > :global(:first-child) {
+		.spotlight > :global(:first-child) {
 			grid-column: span calc(var(--grid-columns) - 1);
+		}
+
+		.activity {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 

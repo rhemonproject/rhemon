@@ -13,6 +13,7 @@ import {
 	signOutTestAccount
 } from '#lib/testing/page-harness.ts';
 import { openOwnProfile } from '#lib/testing/profile-page.ts';
+import HomePage from '../../../routes/+page.svelte';
 import LoginPage from '../../../routes/login/+page.svelte';
 import ArticleTabs from './ArticleTabs.svelte';
 
@@ -84,6 +85,29 @@ describe('editor entries', () => {
 		const link = findLink('Create article', '[role="menu"] a');
 		expect(link?.getAttribute('href')).toBe(resolve('/edit/drafts/new'));
 		expect(link?.getAttribute('role')).toBe('menuitem');
+	});
+
+	it('invite to write an article from the home page', async () => {
+		const noChanges = { ok: true as const, value: { changes: [], nextCursor: null } };
+		const data = {
+			articles: { ok: true as const, value: { articles: [], nextCursor: null } },
+			changes: noChanges,
+			newArticles: noChanges,
+			previews: []
+		};
+		signInTestAccount();
+		await openPage(WIDTH, HomePage, { params: {}, form: null, data });
+		expect(findLink('Write an article', '.contribute a')?.getAttribute('href')).toBe(
+			resolve('/edit/drafts/new')
+		);
+		await closePage();
+
+		signOutTestAccount();
+		await openPage(WIDTH, HomePage, { params: {}, form: null, data });
+		const href = findLink('Write an article', '.contribute a')?.getAttribute('href') ?? '';
+		const signInUrl = new URL(href, currentPage.url.origin);
+		expect(signInUrl.pathname).toBe(resolve('/login'));
+		expect(readReturnPath(signInUrl)).toBe(resolve('/edit/drafts/new'));
 	});
 
 	it('return to the editor after signing in', async () => {

@@ -8,17 +8,25 @@ import type { PageServerLoadEvent } from './$types';
 
 const ARTICLE_LIST_LIMIT = 30;
 const CHANGES_LIMIT = 5;
+const NEW_ARTICLES_LIMIT = 4;
 
 export async function load({ fetch }: PageServerLoadEvent) {
-	const [articles, changes] = await Promise.all([
+	const [articles, changes, newArticles] = await Promise.all([
 		loadArticleList(fetch, { cursor: null, limit: ARTICLE_LIST_LIMIT, include: 'preview' }),
-		loadChangePage(fetch, { kind: 'all' }, { ...NO_FILTER, cursor: null }, CHANGES_LIMIT)
+		loadChangePage(fetch, { kind: 'all' }, { ...NO_FILTER, cursor: null }, CHANGES_LIMIT),
+		loadChangePage(
+			fetch,
+			{ kind: 'all' },
+			{ ...NO_FILTER, kind: 'created', cursor: null },
+			NEW_ARTICLES_LIMIT
+		)
 	]);
-	if (!articles.ok) return { articles, changes, previews: [] };
+	if (!articles.ok) return { articles, changes, newArticles, previews: [] };
 	const entries = articles.value.articles;
 	return {
 		articles: { ...articles, value: { ...articles.value, articles: entries.map(omitPreview) } },
 		changes,
+		newArticles,
 		previews: selectArticlePreviews(entries)
 	};
 }

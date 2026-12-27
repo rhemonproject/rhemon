@@ -77,6 +77,10 @@
 		gap: var(--space-3) var(--space-5);
 	}
 
+	.layout:hover {
+		--preview-brightness: 1.06;
+	}
+
 	.picture,
 	.text {
 		display: grid;

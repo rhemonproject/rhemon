@@ -70,6 +70,11 @@
 		overflow: hidden;
 	}
 
+	img {
+		filter: brightness(var(--preview-brightness, 1));
+		transition: filter var(--duration-normal) var(--easing-standard);
+	}
+
 	.preview-picture {
 		display: block;
 		inline-size: 100%;
