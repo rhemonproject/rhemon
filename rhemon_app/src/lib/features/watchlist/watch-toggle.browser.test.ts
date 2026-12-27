@@ -63,6 +63,19 @@ describe('watching an article', () => {
 		}
 	);
 
+	it('fills the watched state quietly and highlights its eye in the toolbar', async () => {
+		await openTabs({ [`GET ${PATH}`]: () => Response.json({ watching: true }) });
+		await expect.element(findToggle('Watching')).toBeVisible();
+		const toggle = findToggle('Watching').element() as HTMLButtonElement;
+		const style = getComputedStyle(toggle);
+		const icon = getComputedStyle(toggle.querySelector('.watch-icon')!);
+
+		expect(style.borderTopColor).toBe('rgba(0, 0, 0, 0)');
+		expect(style.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+		expect(icon.color).not.toBe(style.color);
+		expect(getComputedStyle(query('.article-toolbar')).borderBottomWidth).toBe('1px');
+	});
+
 	it('ends with another click and ignores clicks while it is pending', async () => {
 		const calls = await openTabs({
 			[`GET ${PATH}`]: () => Response.json({ watching: true }),

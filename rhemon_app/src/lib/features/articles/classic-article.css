@@ -1,0 +1,79 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+
+.article-reader[data-edition='classic']
+	.article-document
+	.canvas
+	> .frame-heading:first-child:has(+ .title-note) {
+	margin-block-end: var(--space-2);
+}
+
+.article-reader[data-edition='classic'] .article-document .title-note {
+	margin-block-end: var(--space-4);
+}
+
+.article-reader[data-edition='classic'] .article-document .text {
+	line-height: 1.65;
+}
+
+.article-reader[data-edition='classic'] .article-document .heading.level-2 {
+	padding-block-start: var(--space-4);
+	font-size: var(--font-size-xl);
+}
+
+.article-reader[data-edition='classic']
+	.article-document
+	section
+	section
+	> .frame-heading:first-child {
+	margin-block: var(--space-6) var(--space-2);
+}
+
+.article-reader[data-edition='classic']
+	.article-document
+	section
+	> .frame-heading:first-child
+	+ section
+	> .frame-heading:first-child {
+	margin-block-start: var(--space-3);
+}
+
+.article-reader[data-edition='classic'] .article-document .table-of-contents ol ol {
+	margin-inline-start: calc(var(--space-1) / 2);
+	border-inline-start: var(--border-width-thin) solid var(--color-border);
+}
+
+.article-reader[data-edition='classic']
+	.article-document
+	.table-of-contents
+	ol
+	ol
+	a.active::before {
+	inset-inline-start: calc(-1 * var(--space-3) - var(--border-width-thin));
+}
+
+.article-reader[data-edition='classic']
+	.article-document
+	.table-of-contents
+	li:has(a.active)
+	> a:not(.active) {
+	color: var(--color-text);
+	font-weight: var(--font-weight-semibold);
+}
+
+@container article-document (width >= 45rem) {
+	.article-reader[data-edition='classic'] .article-document .document-layout {
+		--classic-title-size: clamp(var(--font-size-page-title), 4cqi, var(--font-size-3xl));
+	}
+}
+
+@container article-document (width >= 64rem) {
+	.article-reader[data-edition='classic'] .article-document .title-note {
+		margin-block-end: var(--space-5);
+		padding-block-end: var(--space-4);
+		border-block-end: var(--border-width-thin) solid var(--color-border);
+	}
+
+	.article-reader[data-edition='classic'] .article-document .canvas > section {
+		padding-block-start: var(--space-6);
+	}
+}

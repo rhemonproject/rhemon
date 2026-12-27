@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import type { ArticleDocument, DocumentNode } from '#lib/features/documents/types.ts';
 import {
 	closePage,
@@ -181,6 +182,70 @@ describe('classic article', () => {
 			findNode('text').getBoundingClientRect().width
 		);
 	});
+
+	it('shows the last edit, the history and the reading time below the title', async () => {
+		await openArticle(COMPACT_WIDTH, classicDocument);
+
+		const note = query('.title-note');
+		expect(findNode('title').nextElementSibling).toBe(note);
+		expect(note.textContent.replace(/\s+/g, ' ')).toMatch(
+			/^Last edited .+ View history .*1 min read$/
+		);
+		expect(note.querySelector('a[href$="/history"]')).not.toBeNull();
+		expect(note.getAttribute('lang')).toBe('en');
+	});
+
+	it('separates the title block with a line only beside the contents', async () => {
+		await openArticle(COMPACT_WIDTH, classicDocument);
+		expect(getComputedStyle(query('.title-note')).borderBottomWidth).toBe('0px');
+		await closePage();
+
+		await openArticle(WIDE_WIDTH, classicDocument);
+		expect(getComputedStyle(query('.title-note')).borderBottomWidth).toBe('1px');
+		const title = getComputedStyle(query('h1'));
+		expect(Number.parseFloat(title.fontSize)).toBeGreaterThan(30);
+	});
+
+	it('offers a way back to the top below the contents', async () => {
+		await openArticle(WIDE_WIDTH, classicDocument);
+
+		const link = query('.contents .back-to-top');
+		expect(link.getAttribute('href')).toBe('#main-content');
+		expect(link.textContent.trim()).toBe('Back to top');
+		expect(link.getBoundingClientRect().top).toBeGreaterThan(
+			query('.table-of-contents').getBoundingClientRect().bottom
+		);
+	});
+
+	it('marks the section of the subsection being read in the contents', async () => {
+		await openArticle(WIDE_WIDTH, {
+			...classicDocument,
+			nodes: {
+				...classicDocument.nodes,
+				subsection: { type: 'section', children: ['subheading', 'subtext'] },
+				subtext: {
+					type: 'text',
+					blocks: [
+						{
+							id: 'more',
+							type: 'paragraph',
+							content: [{ type: 'text', text: PARAGRAPH.repeat(4) }]
+						}
+					]
+				}
+			}
+		});
+		await page.viewport(WIDE_WIDTH, 600);
+
+		window.scrollTo(0, query('#subheading').getBoundingClientRect().top + scrollY - 50);
+
+		await vi.waitFor(() =>
+			expect(query('.table-of-contents a.active').textContent.trim()).toBe('Columns')
+		);
+		const parent = query('.table-of-contents a[href="#heading"]');
+		expect(getComputedStyle(parent).fontWeight).toBe('600');
+		window.scrollTo(0, 0);
+	});
 });
 
 describe('designed article', () => {
@@ -194,5 +259,12 @@ describe('designed article', () => {
 
 		await vi.waitFor(() => expect(query('.article-document').dataset.edition).toBe('classic'));
 		expect(findDetails()?.checkVisibility()).toBe(true);
+	});
+
+	it('keeps its own layout, without the title note, under the same toolbar', async () => {
+		await openArticle(WIDE_WIDTH, designedDocument);
+
+		expect(document.querySelector('.title-note')).toBeNull();
+		expect(getComputedStyle(query('.article-toolbar')).borderBottomWidth).toBe('1px');
 	});
 });

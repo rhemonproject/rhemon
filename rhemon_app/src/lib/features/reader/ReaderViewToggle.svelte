@@ -49,6 +49,10 @@
 		color: var(--tool-pressed-color, var(--color-on-accent));
 	}
 
+	.reader-view-toggle[aria-pressed='true'] :global(.icon) {
+		color: var(--tool-pressed-icon-color, currentColor);
+	}
+
 	.reader-view-toggle[aria-pressed='true']:hover {
 		border-color: var(--tool-pressed-border, var(--color-accent-hover));
 		background-color: var(--tool-pressed-background, var(--color-accent-hover));
@@ -56,6 +60,7 @@
 
 	.reader-view-toggle :global(.icon) {
 		flex: none;
+		color: var(--tool-icon-color, currentColor);
 		inline-size: var(--size-icon);
 		block-size: var(--size-icon);
 	}

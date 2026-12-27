@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
 	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
 	import Notice from '#lib/components/ui/Notice.svelte';
@@ -8,6 +9,7 @@
 		resolveHistoryPath,
 		resolveRevisionPath
 	} from '#lib/features/articles/address.ts';
+	import ArticleByline from '#lib/features/articles/ArticleByline.svelte';
 	import ArticleDetails from '#lib/features/articles/ArticleDetails.svelte';
 	import ArticleHead from '#lib/features/articles/ArticleHead.svelte';
 	import ArticleLicence from '#lib/features/articles/ArticleLicence.svelte';
@@ -69,7 +71,13 @@
 		languages={article.language && current ? languages : undefined}
 		notice={article.revision.redactedAt || (article.language && missesLocale) ? notices : undefined}
 	>
+		{#snippet byline()}
+			<ArticleByline {article} />
+		{/snippet}
 		{#snippet about()}
+			<a class="back-to-top" href="#main-content">
+				<ArrowUp class="icon" aria-hidden="true" />{m.article_back_to_top()}
+			</a>
 			<ArticleDetails {article} {versions} />
 		{/snippet}
 		{#snippet footer()}
@@ -107,5 +115,25 @@
 <style>
 	.edit-line > a {
 		white-space: nowrap;
+	}
+
+	.back-to-top {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		justify-self: start;
+		color: var(--color-text-muted);
+		font-size: var(--font-size-meta);
+		text-decoration: none;
+	}
+
+	.back-to-top:hover {
+		color: var(--color-text);
+		text-decoration: underline;
+	}
+
+	.back-to-top :global(.icon) {
+		inline-size: 1em;
+		block-size: 1em;
 	}
 </style>

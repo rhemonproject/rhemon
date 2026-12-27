@@ -29,6 +29,7 @@
 		readerView?: boolean;
 		edition?: Edition;
 		margin?: Snippet;
+		titleNote?: Snippet;
 	}
 
 	const REFERENCES_ID = 'references';
@@ -44,7 +45,8 @@
 		resolveFormula,
 		readerView = false,
 		edition,
-		margin
+		margin,
+		titleNote
 	}: Props = $props();
 
 	const context = $derived(
@@ -75,11 +77,10 @@
 	);
 	const rootId = $derived(context.tree.root);
 	const partIds = $derived(rootId === undefined ? [] : (context.tree.children.get(rootId) ?? []));
-	const contentsFollowTitle = $derived(
-		edition === 'classic' &&
-			contentsEntries.length > 0 &&
-			document.nodes[partIds[0]]?.type === 'heading'
+	const startsWithTitle = $derived(
+		edition === 'classic' && document.nodes[partIds[0]]?.type === 'heading'
 	);
+	const followsTitle = $derived(startsWithTitle && (contentsEntries.length > 0 || !!titleNote));
 </script>
 
 <div class="article-document" data-edition={edition}>
@@ -103,10 +104,15 @@
 				lang={language}
 				dir={getContentDirection(language)}
 			>
-				{#if contentsFollowTitle}
+				{#if followsTitle}
 					{#each partIds as partId, index (partId)}
 						<NodeRenderer id={partId} {context} />
-						{#if index === 0}
+						{#if index === 0 && titleNote}
+							<div class="title-note" lang={getLocale()} dir={getTextDirection()}>
+								{@render titleNote()}
+							</div>
+						{/if}
+						{#if index === 0 && contentsEntries.length > 0}
 							<div class="contents-below-title" lang={getLocale()} dir={getTextDirection()}>
 								<TableOfContents entries={contentsEntries} collapsible />
 							</div>

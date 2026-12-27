@@ -80,6 +80,7 @@
 {/snippet}
 
 <TabBar
+	class="article-toolbar"
 	label={m.article_tab_article()}
 	tabs={views}
 	tools={tools || offersProtection || watch.watching !== null ? articleTools : undefined}
@@ -88,3 +89,35 @@
 	<WatchFailure failure={watch.failure} />
 {/if}
 <ProtectionNotice {address} bind:loadedState={protectionState} />
+
+<style>
+	:global(.article-toolbar) {
+		--tool-pressed-border: transparent;
+		--tool-icon-color: var(--color-text-muted);
+		--tool-pressed-icon-color: var(--color-brand-text);
+
+		border-block-end: var(--border-width-thin) solid var(--color-border);
+	}
+
+	:global(.article-toolbar .tools) {
+		column-gap: var(--space-2);
+	}
+
+	:global(.article-toolbar .tools > .article-language-menu) {
+		margin-inline-start: var(--space-2);
+		padding-inline-start: var(--space-3);
+		border-inline-start: var(--border-width-thin) solid var(--color-border);
+	}
+
+	@media (width < 48rem) {
+		:global(.article-toolbar) {
+			padding-block-end: var(--space-2);
+		}
+
+		:global(.article-toolbar .tools > .article-language-menu) {
+			margin-inline-start: 0;
+			padding-inline-start: 0;
+			border-inline-start: 0;
+		}
+	}
+</style>

@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import '#lib/features/reader/classic-edition.css';
+	import './classic-article.css';
 	import type { Snippet } from 'svelte';
 	import { hasDesignedLayout, resolveLayout } from '#lib/features/documents/layout.ts';
 	import { buildDocumentTree } from '#lib/features/documents/tree.ts';
@@ -31,10 +32,12 @@
 		languages?: Snippet;
 		notice?: Snippet;
 		about?: Snippet;
+		byline?: Snippet;
 		footer?: Snippet;
 	}
 
-	let { article, media, formulas, active, languages, notice, about, footer }: Props = $props();
+	let { article, media, formulas, active, languages, notice, about, byline, footer }: Props =
+		$props();
 
 	let readerView = $state(false);
 
@@ -88,6 +91,7 @@
 			{readerView}
 			{edition}
 			margin={about}
+			titleNote={byline}
 		/>
 	{/if}
 	{#if footer}

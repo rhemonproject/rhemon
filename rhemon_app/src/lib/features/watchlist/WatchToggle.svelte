@@ -54,12 +54,17 @@
 		color: var(--tool-pressed-color, var(--color-accent));
 	}
 
+	.watch-toggle[aria-pressed='true'] :global(.watch-icon) {
+		color: var(--tool-pressed-icon-color, currentColor);
+	}
+
 	.watch-toggle[aria-disabled='true'] {
 		cursor: progress;
 	}
 
 	.watch-toggle :global(.watch-icon) {
 		flex: none;
+		color: var(--tool-icon-color, currentColor);
 		inline-size: var(--size-icon);
 		block-size: var(--size-icon);
 	}

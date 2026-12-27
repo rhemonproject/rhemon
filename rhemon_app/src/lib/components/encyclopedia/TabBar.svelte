@@ -13,12 +13,13 @@
 		label: string;
 		tabs: readonly Tab[];
 		tools?: Snippet;
+		class?: string;
 	}
 
-	let { label, tabs, tools }: Props = $props();
+	let { label, tabs, tools, class: className }: Props = $props();
 </script>
 
-<div class="tab-bar">
+<div class={['tab-bar', className]}>
 	<nav aria-label={label}>
 		<ul>
 			{#each tabs as tab (tab.id)}

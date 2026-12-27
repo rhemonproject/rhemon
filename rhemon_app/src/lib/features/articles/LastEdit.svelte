@@ -8,11 +8,17 @@
 
 	interface Props {
 		revision: RevisionInfo;
+		sentence?: boolean;
 	}
 
-	let { revision }: Props = $props();
+	let { revision, sentence = true }: Props = $props();
 
 	function describeLastEdit(date: string, author: string): string {
+		if (!sentence) {
+			return revision.author
+				? m.article_byline_edited_by({ date, author })
+				: m.article_byline_edited({ date });
+		}
 		return revision.author
 			? m.article_last_edited_by({ date, author })
 			: m.article_last_edited({ date });
