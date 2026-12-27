@@ -366,6 +366,14 @@ export function loadRandomArticle(fetch: ApiFetch): Promise<ArticleLoad<ArticleL
 	return loadResource(fetch, '/api/v1/articles/random', readRandomArticle);
 }
 
+export interface FeaturedArticle {
+	article: ArticleListEntry | null;
+}
+
+export function loadFeaturedArticle(fetch: ApiFetch): Promise<ArticleLoad<FeaturedArticle>> {
+	return loadResource(fetch, '/api/v1/featured-article', readFeaturedArticle);
+}
+
 export async function loadResource<T>(
 	fetch: ApiFetch,
 	path: ApiPath,
@@ -700,6 +708,13 @@ function readArticleListPage(body: unknown): ArticleListPage | null {
 	const nextCursor = readNextCursor(body.next_cursor);
 	if (articles === null || nextCursor === undefined) return null;
 	return { articles, nextCursor };
+}
+
+function readFeaturedArticle(body: unknown): FeaturedArticle | null {
+	if (!isRecord(body)) return null;
+	if (body.article === null) return { article: null };
+	const article = readArticleListEntry(body.article);
+	return article?.preview?.image ? { article } : null;
 }
 
 function readRandomArticle(body: unknown): ArticleLink | null {

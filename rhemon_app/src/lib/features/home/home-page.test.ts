@@ -70,6 +70,26 @@ describe('home page', () => {
 		expect(data.newArticles.ok).toBe(true);
 	});
 
+	it('loads the featured article and the counts and drops them when they fail', async () => {
+		const answers: Record<string, unknown> = {
+			'/api/v1/featured-article': { day: '2026-12-28', article: null },
+			'/api/v1/statistics': { articles: 12, languages: 2, revisions: 40 }
+		};
+		const countingFetch: ApiFetch = (input) => {
+			const url = input instanceof Request ? input.url : input;
+			const answer = answers[new URL(url, 'https://rhemon.test').pathname];
+			return answer ? Promise.resolve(Response.json(answer)) : fetch(input);
+		};
+
+		const loaded = await load({ fetch: countingFetch } as unknown as Parameters<typeof load>[0]);
+		const failed = await load({ fetch } as unknown as Parameters<typeof load>[0]);
+
+		expect(loaded.featured).toBeNull();
+		expect(loaded.statistics).toEqual({ articles: 12, languages: 2, revisions: 40 });
+		expect(failed.featured).toBeNull();
+		expect(failed.statistics).toBeNull();
+	});
+
 	it('keeps the previews only on the entries it shows', async () => {
 		const listEntry = (index: number) => ({
 			id: `01a28e00-0000-7000-8000-0000000001${String(index).padStart(2, '0')}`,

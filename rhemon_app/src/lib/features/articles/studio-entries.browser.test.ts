@@ -93,7 +93,9 @@ describe('editor entries', () => {
 			articles: { ok: true as const, value: { articles: [], nextCursor: null } },
 			changes: noChanges,
 			newArticles: noChanges,
-			previews: []
+			previews: [],
+			featured: null,
+			statistics: null
 		};
 		signInTestAccount();
 		await openPage(WIDTH, HomePage, { params: {}, form: null, data });

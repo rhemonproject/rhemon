@@ -19,19 +19,30 @@ export interface LanguageGroup {
 
 export function arrangePreviews(
 	previews: readonly ArticlePreview[],
+	featured: ArticlePreview | null = null,
 	columns = PREVIEW_GRID_COLUMNS
 ): PreviewArrangement {
+	if (featured) {
+		const further = previews.filter(({ article }) => article.id !== featured.article.id);
+		return { lead: featured, ...splitFurtherPreviews(further, columns) };
+	}
 	const leadIndex = Math.max(
 		previews.findIndex((preview) => preview.image !== undefined),
 		0
 	);
 	const further = previews.filter((_, index) => index !== leadIndex);
+	return { lead: previews.at(leadIndex), ...splitFurtherPreviews(further, columns) };
+}
+
+function splitFurtherPreviews(
+	further: readonly ArticlePreview[],
+	columns: number
+): Omit<PreviewArrangement, 'lead'> {
 	const withImage = further.filter((preview) => preview.image !== undefined);
 	const gridSize =
 		withImage.length < columns ? withImage.length : withImage.length - (withImage.length % columns);
 	const illustrated = withImage.slice(0, gridSize);
 	return {
-		lead: previews.at(leadIndex),
 		illustrated,
 		plain: further.filter((preview) => !illustrated.includes(preview))
 	};

@@ -21,11 +21,16 @@
 
 	let { data }: PageProps = $props();
 
-	const arrangement = $derived(arrangePreviews(data.previews));
+	const arrangement = $derived(arrangePreviews(data.previews, data.featured));
 	const hasFurtherPreviews = $derived(
 		arrangement.illustrated.length + arrangement.plain.length > 0
 	);
-	const previewed = $derived(new Set(data.previews.map(({ article }) => article.id)));
+	const previewed = $derived(
+		new Set(
+			[...data.previews, ...(data.featured ? [data.featured] : [])].map(({ article }) => article.id)
+		)
+	);
+	const statistics = $derived(data.statistics?.articles ? data.statistics : null);
 	const furtherArticles = $derived(
 		groupFurtherArticles(
 			data.articles.ok ? data.articles.value.articles : [],
@@ -49,13 +54,23 @@
 		<header class="welcome">
 			<h1>{m.home_tagline()}</h1>
 			<p>{m.home_subtitle()}</p>
+			{#if statistics}
+				<ul class="statistics" aria-label={m.home_statistics_label()}>
+					<li>{m.home_statistics_articles({ count: statistics.articles })}</li>
+					{#if statistics.languages > 0}
+						<li>{m.home_statistics_languages({ count: statistics.languages })}</li>
+					{/if}
+					<li>{m.home_statistics_revisions({ count: statistics.revisions })}</li>
+				</ul>
+			{/if}
 			<div class="search"><SearchForm variant="prominent" /></div>
 		</header>
 
 		{#if arrangement.lead}
 			<div class="spotlight">
 				<LeadArticle
-					title={m.home_lead_recent_title()}
+					title={data.featured ? m.home_featured_title() : m.home_lead_recent_title()}
+					note={data.featured ? m.home_featured_note() : undefined}
 					preview={arrangement.lead}
 					moreHref={hasFurtherPreviews ? undefined : resolve('/articles')}
 					moreLabel={m.home_recent_all()}
@@ -115,6 +130,23 @@
 	.welcome p {
 		color: var(--color-text-muted);
 		font-size: var(--font-size-lg);
+	}
+
+	.statistics {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--space-1) var(--space-3);
+		margin: 0;
+		padding: 0;
+		color: var(--color-text-muted);
+		font-size: var(--font-size-meta);
+		list-style: none;
+	}
+
+	.statistics li + li::before {
+		margin-inline-end: var(--space-3);
+		content: '·';
 	}
 
 	.search {

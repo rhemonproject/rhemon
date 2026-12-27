@@ -49,7 +49,7 @@ describe('arrangePreviews', () => {
 	it('fills the image grid only in complete rows once it holds a full row', () => {
 		const previews = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => preview(id, true));
 
-		const { lead, illustrated, plain } = arrangePreviews([...previews, preview('g')], 3);
+		const { lead, illustrated, plain } = arrangePreviews([...previews, preview('g')], null, 3);
 
 		expect(lead?.article.id).toBe('a');
 		expect(ids(illustrated)).toEqual(['b', 'c', 'd']);
@@ -70,6 +70,17 @@ describe('arrangePreviews', () => {
 			illustrated: [],
 			plain: []
 		});
+	});
+
+	it('leads with the featured article and keeps it out of the rest', () => {
+		const { lead, illustrated, plain } = arrangePreviews(
+			[preview('a', true), preview('b'), preview('c', true)],
+			preview('c', true)
+		);
+
+		expect(lead?.article.id).toBe('c');
+		expect(ids(illustrated)).toEqual(['a']);
+		expect(ids(plain)).toEqual(['b']);
 	});
 
 	it('has no lead without articles', () => {

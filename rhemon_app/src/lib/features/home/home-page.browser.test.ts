@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArticleListEntry, ArticleListImage } from '#lib/features/articles/api.ts';
+import type { EncyclopediaStatistics } from '#lib/features/articles/statistics.ts';
 import type { Change } from '#lib/features/changes/api.ts';
 import {
 	closePage,
@@ -100,7 +101,8 @@ async function openHome(
 	width: number,
 	articles: ArticleListEntry[],
 	previews: ArticlePreview[],
-	changes: Change[]
+	changes: Change[],
+	extra: { featured?: ArticlePreview; statistics?: EncyclopediaStatistics } = {}
 ): Promise<void> {
 	await openPage(width, HomePage, {
 		params: {},
@@ -109,7 +111,9 @@ async function openHome(
 			articles: articleList(articles),
 			changes: changeList(changes),
 			newArticles: changeList(changes.filter(({ kind }) => kind === 'created')),
-			previews
+			previews,
+			featured: extra.featured ?? null,
+			statistics: extra.statistics ?? null
 		}
 	});
 }
@@ -193,7 +197,9 @@ describe('home page', () => {
 				articles: { ok: false, failure: 'unavailable' },
 				changes: changeList([CHANGE]),
 				newArticles: { ok: false as const, failure: { kind: 'unreachable' as const } },
-				previews: []
+				previews: [],
+				featured: null,
+				statistics: null
 			}
 		});
 
@@ -234,6 +240,46 @@ describe('home page', () => {
 			recentChanges.getBoundingClientRect().bottom
 		);
 		expect(scrollsSideways()).toBe(false);
+	});
+
+	it.each(WIDTHS)('leads with the featured article at %i px', async (width) => {
+		await openHome(
+			width,
+			[GRANITE, BASALT],
+			[illustrated(GRANITE, {}), { article: BASALT, excerpt: 'Basalt is fine.' }],
+			[CHANGE],
+			{ featured: { ...illustrated(BASALT, {}), excerpt: 'Basalt is a volcanic rock.' } }
+		);
+
+		expect(readSectionHeadings()[0]).toBe('Featured article');
+		const lead = document.querySelector('#lead')!;
+		expect(lead.querySelector('.note')?.textContent).toBe(
+			'Chosen automatically each day from articles with an image and a longer text.'
+		);
+		expect(lead.querySelector('h3, .title')?.textContent).toContain('Basalt');
+		expect(lead.textContent).toContain('Basalt is a volcanic rock.');
+		expect(document.querySelector('#recently-updated')?.textContent).toContain('Granite');
+		expect(document.querySelector('#recently-updated')?.textContent).not.toContain('Basalt');
+		expect(document.querySelector('#discover')?.textContent).not.toContain('Basalt');
+		expect(scrollsSideways()).toBe(false);
+	});
+
+	it('shows the size of Rhemon below the welcome', async () => {
+		await openHome(1280, [GRANITE], [{ article: GRANITE, excerpt: '' }], [CHANGE], {
+			statistics: { articles: 1234, languages: 3, revisions: 1 }
+		});
+
+		const statistics = document.querySelector('.welcome ul.statistics');
+		expect(statistics?.getAttribute('aria-label')).toBe('Rhemon in numbers');
+		expect([...(statistics?.querySelectorAll('li') ?? [])].map((item) => item.textContent)).toEqual(
+			['1,234 articles', '3 languages', '1 revision']
+		);
+		await closePage();
+
+		await openHome(1280, [GRANITE], [{ article: GRANITE, excerpt: '' }], [CHANGE], {
+			statistics: { articles: 0, languages: 0, revisions: 0 }
+		});
+		expect(document.querySelector('.welcome .statistics')).toBeNull();
 	});
 
 	it('offers a random article as a clear button', async () => {

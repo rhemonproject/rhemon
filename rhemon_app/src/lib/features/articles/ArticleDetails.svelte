@@ -10,6 +10,7 @@
 	} from './address.ts';
 	import type { PublishedArticle } from './api.ts';
 	import { DIRECT_VERSION_LIMIT, type NamedVersion } from './language-versions.ts';
+	import ArticleStatisticsLine from './ArticleStatisticsLine.svelte';
 	import LastEdit from './LastEdit.svelte';
 	import { describeTextKind } from './text-kind.ts';
 
@@ -65,6 +66,9 @@
 				<li>{m.text_kind_label()} {describeTextKind(article.textKind)}</li>
 			{/if}
 			<li><LastEdit revision={article.revision} /></li>
+			{#key article.revision.id}
+				<ArticleStatisticsLine articleId={article.id} />
+			{/key}
 			<li><a href={resolveHistoryPath(article)}>{m.article_view_history()}</a></li>
 			<li>
 				<a href={resolveRevisionPath(article, article.revision.id)}>{m.article_permanent_link()}</a>

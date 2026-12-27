@@ -12,12 +12,13 @@
 
 	interface Props {
 		title: string;
+		note?: string;
 		preview: ArticlePreview;
 		moreHref?: string;
 		moreLabel?: string;
 	}
 
-	let { title, preview, moreHref, moreLabel }: Props = $props();
+	let { title, note, preview, moreHref, moreLabel }: Props = $props();
 
 	const LEAD_IMAGE_SIZES: readonly SizeRule[] = [
 		{ condition: '(min-width: 67rem)', width: '28rem' },
@@ -32,6 +33,9 @@
 
 <HomeSection id="lead" {title} {moreHref} {moreLabel}>
 	<div class="lead">
+		{#if note}
+			<p class="note">{note}</p>
+		{/if}
 		<div class={['layout', { illustrated: image }]}>
 			{#if image}
 				<div class="picture">
@@ -68,6 +72,12 @@
 		--preview-title-size: var(--font-size-2xl);
 
 		container: lead / inline-size;
+	}
+
+	.note {
+		margin-block-end: var(--space-3);
+		color: var(--color-text-muted);
+		font-size: var(--font-size-meta);
 	}
 
 	.layout {
