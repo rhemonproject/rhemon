@@ -113,7 +113,7 @@ describe('the developer overview', () => {
 		serve();
 		await openPage(PHONE_WIDTH, DeveloperOverview, {});
 
-		await expect.element(page.getByText('Creating bots is not available yet')).toBeVisible();
+		await expect.element(page.getByText('New bots cannot be created')).toBeVisible();
 		await expect
 			.element(page.getByRole('list', { name: 'Your bots' }).getByRole('link'))
 			.toBeVisible();
@@ -171,7 +171,7 @@ describe('creating a bot', () => {
 		serve();
 		await openPage(1280, BotCreate, {});
 
-		await expect.element(page.getByText('Creating bots is not available yet')).toBeVisible();
+		await expect.element(page.getByText('New bots cannot be created')).toBeVisible();
 		expect(page.getByLabelText('Username').query()).toBeNull();
 		expect(page.getByRole('button', { name: 'Create bot' }).query()).toBeNull();
 		expect(listWrites(calls)).toEqual([]);
@@ -187,7 +187,7 @@ describe('creating a bot', () => {
 
 		await userEvent.click(page.getByRole('button', { name: 'Create bot' }));
 
-		await expect.element(page.getByText('Creating bots is not available yet')).toBeVisible();
+		await expect.element(page.getByText('New bots cannot be created')).toBeVisible();
 		expect(page.getByLabelText('Username').query()).toBeNull();
 		expect(goto).not.toHaveBeenCalled();
 	});

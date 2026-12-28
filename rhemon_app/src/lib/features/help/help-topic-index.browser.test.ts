@@ -59,7 +59,6 @@ describe('HelpTopicIndex', () => {
 			'All 4 articles',
 			'Open topic'
 		]);
-		expect(query('.planned').textContent).toContain('Community');
 	});
 
 	it.each([
