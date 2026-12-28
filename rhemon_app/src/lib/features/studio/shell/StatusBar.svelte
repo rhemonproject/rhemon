@@ -150,7 +150,7 @@
 	<span class={['item', 'hint', { informative: hint.informative }]} role="status">{hint.text}</span>
 	<div class="trailing">
 		<ChecksButton />
-		<div class="breakpoints">
+		<div class="breakpoints" data-breakpoint-control>
 			<Segmented
 				label={m.studio_menu_breakpoint()}
 				options={breakpointOptions}

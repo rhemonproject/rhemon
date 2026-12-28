@@ -33,5 +33,6 @@
 		{size}
 		{placement}
 		onclick={() => commands.run(id)}
+		data-command={id}
 	/>
 {/if}

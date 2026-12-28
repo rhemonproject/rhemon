@@ -644,6 +644,7 @@ export class StudioSession {
 	startFactEdit(id: NodeId, elementId: string, part: FactPart) {
 		const { editor } = this;
 		if (editor.readerPreview || !editor.can(id, 'editText')) return;
+		this.closeBreakpointOverview();
 		this.finishTableEdit();
 		this.setTool('select');
 		editor.selection.replace([id]);
@@ -654,6 +655,7 @@ export class StudioSession {
 	}
 
 	showContent(id: NodeId) {
+		this.closeBreakpointOverview();
 		this.finishTextEdit();
 		this.editor.selection.replace([id]);
 		this.panels.inspectorOpen = true;
@@ -670,6 +672,7 @@ export class StudioSession {
 	startTextEdit(id: NodeId, point?: Point) {
 		const { editor } = this;
 		if (editor.readerPreview || !editor.can(id, 'editText')) return;
+		this.closeBreakpointOverview();
 		this.finishTableEdit();
 		this.setTool('select');
 		editor.selection.replace([id]);
@@ -684,6 +687,7 @@ export class StudioSession {
 	startCrop(id: NodeId) {
 		const { editor, crop } = this;
 		if (editor.readerPreview || !crop.canStart(id)) return;
+		this.closeBreakpointOverview();
 		this.finishTextEdit();
 		this.setTool('select');
 		editor.selection.replace([id]);
@@ -716,6 +720,7 @@ export class StudioSession {
 	startTableEdit(id: NodeId, point?: Point) {
 		const { editor } = this;
 		if (editor.readerPreview || !editor.can(id, 'editText')) return;
+		this.closeBreakpointOverview();
 		this.finishTableEdit();
 		this.setTool('select');
 		editor.selection.replace([id]);

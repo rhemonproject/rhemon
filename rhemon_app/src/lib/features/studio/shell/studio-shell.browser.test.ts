@@ -175,6 +175,7 @@ describe('narrow windows', () => {
 		inspector.element().querySelector<HTMLElement>('[role="tab"]')?.focus();
 		await userEvent.keyboard('{Escape}');
 		await expect.element(inspector).not.toBeInTheDocument();
+		await expect.element(toggle).toHaveFocus();
 
 		await page.viewport(WINDOW_WIDTH, 800);
 		await expect.element(inspector).toBeVisible();
@@ -211,6 +212,23 @@ describe('breakpoint overview', () => {
 		await breakpoints.getByRole('radio', { name: /^All/ }).click();
 		await expect.element(overview).toBeVisible();
 		await userEvent.keyboard('{Escape}');
+		await expect.element(overview).not.toBeInTheDocument();
+		await expect.element(breakpoints.getByRole('radio', { name: /^Desktop \d/ })).toHaveFocus();
+	});
+
+	it('closes before a text edit or shown content opens beneath it', async () => {
+		const heading = session.titleHeadingId;
+		if (heading === undefined) throw new Error('The new article has no title heading');
+
+		session.openBreakpointOverview();
+		await expect.element(overview).toBeVisible();
+		session.startTextEdit(heading);
+		await expect.element(overview).not.toBeInTheDocument();
+		await expect.element(page.getByRole('textbox', { name: 'Heading text' })).toBeVisible();
+
+		session.openBreakpointOverview();
+		await expect.element(overview).toBeVisible();
+		session.showContent(heading);
 		await expect.element(overview).not.toBeInTheDocument();
 	});
 });

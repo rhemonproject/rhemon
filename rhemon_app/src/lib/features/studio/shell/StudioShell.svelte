@@ -4,7 +4,7 @@
 	import '../studio.css';
 	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
 	import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import BreakpointOverview from '../canvas/view/BreakpointOverview.svelte';
 	import StudioCanvas from '../canvas/view/StudioCanvas.svelte';
@@ -52,14 +52,30 @@
 	function closeDrawerAround(target: EventTarget | null): boolean {
 		if (!drawers.current || !(target instanceof Element)) return false;
 		if (target.closest('.left-panel')) {
+			focusDrawerToggle('toggle-left-panel');
 			session.panels.leftOpen = false;
 			return true;
 		}
 		if (target.closest('.inspector-panel')) {
+			focusDrawerToggle('toggle-inspector');
 			session.panels.inspectorOpen = false;
 			return true;
 		}
 		return false;
+	}
+
+	function focusDrawerToggle(commandId: string) {
+		document.querySelector<HTMLElement>(`[data-command="${commandId}"]`)?.focus();
+	}
+
+	async function closeOverview(target: EventTarget | null) {
+		const losesFocus =
+			target === document.body ||
+			(target instanceof Element && target.closest('.workspace') !== null);
+		session.closeBreakpointOverview();
+		if (!losesFocus) return;
+		await tick();
+		document.querySelector<HTMLElement>('[data-breakpoint-control] [aria-checked="true"]')?.focus();
 	}
 
 	onMount(() => {
@@ -78,7 +94,7 @@
 		if (session.breakpointOverview) {
 			if (event.key !== 'Escape') return;
 			event.preventDefault();
-			session.closeBreakpointOverview();
+			void closeOverview(event.target);
 			return;
 		}
 		const typing = isTextEntry(event.target);
