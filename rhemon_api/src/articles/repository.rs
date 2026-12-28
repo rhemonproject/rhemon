@@ -520,7 +520,7 @@ macro_rules! article_summaries_from {
                     article_revisions.reverted_revision_id,
                     article_revisions.licence_key,
                     article_revisions.licence_terms_version,
-                    to_char(article_revisions.redacted_at AT TIME ZONE 'UTC',
+                    to_char(date_trunc('day', article_revisions.redacted_at AT TIME ZONE 'UTC'),
                             'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS redacted_at,
                     article_revisions.summary_redacted
              FROM ",
@@ -714,7 +714,7 @@ pub(super) async fn find_article_revision(
                     article_revisions.reverted_revision_id,
                 article_revisions.licence_key,
                 article_revisions.licence_terms_version,
-                    to_char(article_revisions.redacted_at AT TIME ZONE 'UTC',
+                    to_char(date_trunc('day', article_revisions.redacted_at AT TIME ZONE 'UTC'),
                             'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS redacted_at,
                     article_revisions.summary_redacted,
                 article_revisions.document_bytes
@@ -785,7 +785,7 @@ pub(super) async fn list_revisions(
                     article_revisions.reverted_revision_id,
                 article_revisions.licence_key,
                 article_revisions.licence_terms_version,
-                    to_char(article_revisions.redacted_at AT TIME ZONE 'UTC',
+                    to_char(date_trunc('day', article_revisions.redacted_at AT TIME ZONE 'UTC'),
                             'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS redacted_at,
                     article_revisions.summary_redacted
          FROM article_revisions

@@ -984,7 +984,12 @@ async fn never_shows_redacted_content(pool: PgPool) {
         for change in [edits[1], find("created")[0]] {
             assert_eq!(change["revision"]["summary"], "");
             assert_eq!(change["revision"]["summary_redacted"], true);
-            assert!(change["revision"]["redacted_at"].is_string());
+            assert!(
+                change["revision"]["redacted_at"]
+                    .as_str()
+                    .unwrap()
+                    .ends_with("T00:00:00Z")
+            );
         }
     }
     assert!(app.contributions("operator", "").await.changes().is_empty());

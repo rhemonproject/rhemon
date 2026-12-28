@@ -358,6 +358,18 @@ impl TestApp {
             .unwrap()
     }
 
+    async fn redaction_day(&self, revision: &str) -> String {
+        let day: String = sqlx::query_scalar(
+            "SELECT to_char(redacted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')
+             FROM article_revisions WHERE id = $1",
+        )
+        .bind(Uuid::parse_str(revision).unwrap())
+        .fetch_one(&self.pool)
+        .await
+        .unwrap();
+        format!("{day}T00:00:00Z")
+    }
+
     async fn search_version(&self, article: &str) -> i64 {
         sqlx::query_scalar("SELECT search_version FROM articles WHERE id = $1")
             .bind(Uuid::parse_str(article).unwrap())
@@ -514,8 +526,25 @@ async fn redacts_selected_revisions_and_remaps_the_unselected_head(pool: PgPool)
         )
         .await;
     assert_eq!(served.status, StatusCode::OK);
-    assert!(served.body["revision"]["redacted_at"].is_string());
+    let day = app.redaction_day(&fixture.first).await;
+    assert_eq!(served.body["revision"]["redacted_at"], day);
     assert_eq!(served.body["revision"]["summary_redacted"], false);
+    let listed = app
+        .send(
+            Method::GET,
+            &format!("/api/v1/articles/{}/revisions", fixture.article),
+            None,
+            None,
+        )
+        .await;
+    assert_eq!(listed.status, StatusCode::OK, "{}", listed.body);
+    let first = listed.body["revisions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|revision| revision["id"] == fixture.first.as_str())
+        .unwrap();
+    assert_eq!(first["redacted_at"], day);
     let head = app
         .send(
             Method::GET,
@@ -929,7 +958,10 @@ async fn advances_the_search_version_when_the_head_is_redacted(pool: PgPool) {
             None,
         )
         .await;
-    assert!(head.body["revision"]["redacted_at"].is_string());
+    assert_eq!(
+        head.body["revision"]["redacted_at"],
+        app.redaction_day(&fixture.head).await
+    );
 }
 
 #[sqlx::test(migrations = "../migrations")]

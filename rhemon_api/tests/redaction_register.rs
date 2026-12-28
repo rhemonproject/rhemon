@@ -965,6 +965,29 @@ async fn replays_after_a_restore_and_adopts_the_identity(pool: PgPool) {
         paragraph_id(&app.stored_document(&fixture.head).await),
         PARAGRAPH
     );
+    let replayed_day: String = sqlx::query_scalar(
+        "SELECT to_char(redactions.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')
+         FROM redactions WHERE replay_of = $1",
+    )
+    .bind(id)
+    .fetch_one(&app.pool)
+    .await
+    .unwrap();
+    let served = app
+        .send(
+            Method::GET,
+            &format!(
+                "/api/v1/articles/{}/revisions/{}",
+                fixture.article, fixture.first
+            ),
+            None,
+            None,
+        )
+        .await;
+    assert_eq!(
+        served.body["revision"]["redacted_at"],
+        format!("{replayed_day}T00:00:00Z")
+    );
     let replay_row: (Uuid, Option<Uuid>) =
         sqlx::query_as("SELECT actor_id, replay_of FROM redactions")
             .fetch_one(&app.pool)

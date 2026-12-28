@@ -12148,7 +12148,9 @@ components:
         redacted_at:
           type: [string, "null"]
           format: date-time
-          description: When a redaction rewrote this revision, or null.
+          description: >
+            The UTC day on which a redaction rewrote this revision, as midnight
+            of that day, or null.
         restored_from_revision_id:
           type: [string, "null"]
           format: uuid
@@ -12403,8 +12405,8 @@ components:
           type: [string, "null"]
           format: date-time
           description: >
-            When a redaction rewrote this revision, or null. A remapped head
-            shows no sign.
+            The UTC day on which a redaction rewrote this revision, as midnight
+            of that day, or null. A remapped head shows no sign.
         created_at:
           type: string
           format: date-time
