@@ -86,7 +86,6 @@ export interface TemplateEdition {
 	readonly language: TemplateLanguage;
 	readonly document: ArticleDocument;
 	readonly hints: TemplateHints;
-	readonly translateHeadings: boolean;
 }
 
 const FALLBACK_LANGUAGE: TemplateLanguage = 'en';
@@ -231,12 +230,6 @@ export function hasTemplateEdition(contentLanguage: string): boolean {
 	return findTemplateLanguage(contentLanguage) !== undefined;
 }
 
-function hasHeadingText(document: ArticleDocument): boolean {
-	return Object.values(document.nodes).some(
-		(node) => node.type === 'heading' && Array.isArray(node.content) && node.content.length > 0
-	);
-}
-
 export function selectTemplateEdition(
 	template: ArticleTemplate,
 	contentLanguage: string
@@ -248,7 +241,6 @@ export function selectTemplateEdition(
 		template,
 		language,
 		document,
-		hints: template.hints,
-		translateHeadings: matching === undefined && hasHeadingText(document)
+		hints: template.hints
 	};
 }

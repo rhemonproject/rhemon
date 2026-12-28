@@ -7,6 +7,7 @@ import { instantiateTemplate } from './instantiate.ts';
 import {
 	ARTICLE_TEMPLATES,
 	describeTemplateHint,
+	hasTemplateEdition,
 	selectTemplateEdition,
 	TEMPLATE_LANGUAGES,
 	type ArticleTemplate
@@ -166,28 +167,26 @@ describe('article templates', () => {
 
 		expect(selectTemplateEdition(classic, 'de')).toMatchObject({
 			language: 'de',
-			document: classic.documents.de,
-			translateHeadings: false
+			document: classic.documents.de
 		});
 		expect(selectTemplateEdition(classic, 'de-CH').language).toBe('de');
 		expect(selectTemplateEdition(classic, 'en-GB')).toMatchObject({
-			language: 'en',
-			translateHeadings: false
+			language: 'en'
 		});
 	});
 
-	it('falls back to English and asks for translated headings', () => {
+	it('falls back to English for other languages', () => {
 		const classic = findTemplate('classic');
 
 		expect(selectTemplateEdition(classic, 'fr')).toMatchObject({
 			language: 'en',
-			document: classic.documents.en,
-			translateHeadings: true
+			document: classic.documents.en
 		});
-		expect(selectTemplateEdition(classic, 'dsb').translateHeadings).toBe(true);
+		expect(selectTemplateEdition(classic, 'dsb').language).toBe('en');
 		expect(selectTemplateEdition(findTemplate('blank'), 'fr')).toMatchObject({
-			language: 'en',
-			translateHeadings: false
+			language: 'en'
 		});
+		expect(hasTemplateEdition('fr')).toBe(false);
+		expect(hasTemplateEdition('de-CH')).toBe(true);
 	});
 });
