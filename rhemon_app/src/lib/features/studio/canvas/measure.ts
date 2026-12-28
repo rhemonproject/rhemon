@@ -12,6 +12,8 @@ export interface StageMeasurement {
 
 export const NODE_ID_ATTRIBUTE = 'data-node-id';
 
+export const MEASURING_ATTRIBUTE = 'data-studio-measuring';
+
 export const EMPTY_MEASUREMENT: StageMeasurement = {
 	origin: { x: 0, y: 0 },
 	rects: new Map(),
@@ -33,6 +35,15 @@ function offsetWithin(element: Element, ancestor: HTMLElement): Point | undefine
 }
 
 export function measureStage(stage: HTMLElement, scale: number): StageMeasurement {
+	stage.setAttribute(MEASURING_ATTRIBUTE, '');
+	try {
+		return readStage(stage, scale);
+	} finally {
+		stage.removeAttribute(MEASURING_ATTRIBUTE);
+	}
+}
+
+function readStage(stage: HTMLElement, scale: number): StageMeasurement {
 	const rects = new Map<NodeId, Rect>();
 	let origin: Point | undefined;
 	for (const element of stage.querySelectorAll<HTMLElement>(`[${NODE_ID_ATTRIBUTE}]`)) {

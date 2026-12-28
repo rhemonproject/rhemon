@@ -376,3 +376,7 @@
 	float: inline-start;
 	block-size: 0;
 }
+
+[data-studio-measuring] [data-studio-hint]::before {
+	content: none;
+}
