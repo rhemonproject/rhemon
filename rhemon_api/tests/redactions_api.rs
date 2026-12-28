@@ -2277,21 +2277,11 @@ async fn shows_the_completion_check_without_content(pool: PgPool) {
     let app = TestApp::new(pool);
     let fixture = app.fixture("completion").await;
     let auditor = app.sign_in("auditor").await;
-    let role = Uuid::now_v7();
-    for statement in [
-        "INSERT INTO roles (id, name) SELECT $1, 'Auditors' WHERE $2::uuid IS NOT NULL",
-        "INSERT INTO role_permissions (role_id, permission)
-         SELECT $1, key FROM unnest(ARRAY['audit_log.read', 'reports.manage']) AS key
-         WHERE $2::uuid IS NOT NULL",
-        "INSERT INTO role_assignments (role_id, identity_id) VALUES ($1, $2)",
-    ] {
-        sqlx::query(statement)
-            .bind(role)
-            .bind(auditor.user_id.as_uuid())
-            .execute(&app.pool)
-            .await
-            .unwrap();
-    }
+    sqlx::query("INSERT INTO role_grants (identity_id, role) VALUES ($1, 'platform_moderator')")
+        .bind(auditor.user_id.as_uuid())
+        .execute(&app.pool)
+        .await
+        .unwrap();
     let id = Uuid::now_v7();
     let targets = json!({ "revisions": [fixture.first], "elements": [PARAGRAPH] });
     let created = app

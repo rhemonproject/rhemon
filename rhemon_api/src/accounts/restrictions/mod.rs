@@ -8,8 +8,8 @@ mod models;
 mod repository;
 mod service;
 
-pub use enforcement::{AccountRestricted, ContributionError};
-pub(crate) use enforcement::{is_restricted, require_unrestricted};
+pub use enforcement::{AccountRestricted, ContributionError, ContributionRefused};
+pub(crate) use enforcement::{is_restricted, require_contribution, require_unrestricted};
 pub(crate) use export::list_exported_restrictions;
 pub(crate) use extract::ContributorSession;
 pub(super) use handlers::routes;

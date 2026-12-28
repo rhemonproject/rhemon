@@ -94,7 +94,7 @@ async fn moderators_grant_and_revoke_capabilities(pool: PgPool) {
     let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["bots.manage"]).await;
+    app.grant_role(&mona, "platform_moderator").await;
     let bot = new_bot(&app, &jane, "typobot").await;
     let request = request_capability(&app, &jane, bot).await;
 
@@ -227,8 +227,8 @@ async fn moderators_cannot_grant_or_enable_their_own_bots(pool: PgPool) {
     let app = TestApp::with_bot_rules(pool);
     let mona = app.sign_in("mona").await;
     let max = app.sign_in("max").await;
-    app.hold(&mona, &["bots.manage"]).await;
-    app.hold(&max, &["bots.manage"]).await;
+    app.grant_role(&mona, "platform_moderator").await;
+    app.grant_role(&max, "platform_moderator").await;
     let bot = new_bot(&app, &mona, "monabot").await;
 
     app.write(
@@ -272,7 +272,7 @@ async fn declined_requests_explain_the_decision_to_the_owner(pool: PgPool) {
     let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["bots.manage"]).await;
+    app.grant_role(&mona, "platform_moderator").await;
     let bot = new_bot(&app, &jane, "typobot").await;
     let request = request_capability(&app, &jane, bot).await;
     let decline = format!("/api/v1/bots/{bot}/capability-requests/{request}/decline");
@@ -327,7 +327,7 @@ async fn disabled_bots_lose_access_until_enabled(pool: PgPool) {
     let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["bots.manage"]).await;
+    app.grant_role(&mona, "platform_moderator").await;
     let bot = new_bot(&app, &jane, "typobot").await;
     let token = seed_token(&app, &jane, bot).await;
     let disable = format!("/api/v1/bots/{bot}/disable");
@@ -424,7 +424,7 @@ async fn only_the_moderation_team_lists_and_moderates_bots(pool: PgPool) {
     let jane = app.sign_in("jane").await;
     let john = app.sign_in("john").await;
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["bots.manage"]).await;
+    app.grant_role(&mona, "platform_moderator").await;
     let first = new_bot(&app, &jane, "firstbot").await;
     let second = new_bot(&app, &jane, "secondbot").await;
     let third = new_bot(&app, &john, "thirdbot").await;
@@ -522,7 +522,7 @@ async fn only_the_moderation_team_lists_and_moderates_bots(pool: PgPool) {
         .expect(StatusCode::OK);
     assert_eq!(paused.body["bots"].as_array().unwrap().len(), 1);
     assert_eq!(paused.body["bots"][0]["id"], json!(first));
-    sqlx::query("DELETE FROM role_assignments WHERE identity_id = $1")
+    sqlx::query("DELETE FROM role_grants WHERE identity_id = $1")
         .bind(mona.user_id.as_uuid())
         .execute(&app.pool)
         .await
@@ -544,7 +544,7 @@ async fn only_the_moderation_team_lists_and_moderates_bots(pool: PgPool) {
 async fn rejects_invalid_bot_list_filters(pool: PgPool) {
     let app = TestApp::with_bot_rules(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["bots.manage"]).await;
+    app.grant_role(&mona, "platform_moderator").await;
     for query in ["state=gone", "request=closed", "owner=jane"] {
         app.read(&format!("/api/v1/bots?{query}"), Some(&mona))
             .await
@@ -557,7 +557,7 @@ async fn moderators_cannot_grant_bots_without_current_rules(pool: PgPool) {
     let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["bots.manage"]).await;
+    app.grant_role(&mona, "platform_moderator").await;
     let bot = new_bot(&app, &jane, "typobot").await;
     app.write(
         Method::PUT,

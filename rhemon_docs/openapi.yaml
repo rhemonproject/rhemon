@@ -717,23 +717,16 @@ paths:
       responses:
         "200":
           description: >
-            The roles of the account and the permissions they grant. A
-            restricted account keeps its roles but has no permissions.
+            The roles of the account and what they allow. A restricted account
+            keeps its roles but has empty `platform`, `communities` and
+            `contributions`.
           headers:
             Cache-Control:
               $ref: "#/components/headers/NoStore"
           content:
             application/json:
               schema:
-                type: object
-                required: [roles, permissions]
-                properties:
-                  roles:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/RoleReference"
-                  permissions:
-                    $ref: "#/components/schemas/PermissionKeys"
+                $ref: "#/components/schemas/AccountPermissions"
         "401":
           $ref: "#/components/responses/Unauthenticated"
   /api/v1/account/restriction:
@@ -793,14 +786,13 @@ paths:
       operationId: getSystemStatus
       summary: Get the system status
       description: >
-        Requires `system.view`. Reports the state of the database, search, the
-        takedown register and the background queues, as seen by the instance
-        that answers. Administrators receive `system.view` with the next run of
-        `grant-administrator`. A queue is `delayed` when an item has been due
-        for more than 10 minutes and `failing` when an item has been tried too
-        often: twice for emails, five times for most other queues and eight
-        times for media deletions. The email queues only report their state,
-        so their counts cannot reveal which addresses have accounts.
+        Requires `platform.settings.view`. Reports the state of the database,
+        search, the takedown register and the background queues, as seen by
+        the instance that answers. A queue is `delayed` when an item has been
+        due for more than 10 minutes and `failing` when an item has been tried
+        too often: twice for emails, five times for most other queues and
+        eight times for media deletions. The email queues only report their
+        state, so their counts cannot reveal which addresses have accounts.
       tags: [instance]
       security:
         - sessionCookie: []
@@ -893,7 +885,7 @@ paths:
     get:
       operationId: getInstanceSettings
       summary: Get the instance settings
-      description: Requires `instance.configure`.
+      description: Requires `platform.settings.manage`.
       tags: [instance]
       security:
         - sessionCookie: []
@@ -919,10 +911,11 @@ paths:
       operationId: updateInstanceSettings
       summary: Change who can read the instance and who can register
       description: >
-        Requires `instance.configure`. Omitted fields stay unchanged. A change
-        applies to the next request of every client; public responses that
-        shared caches already hold expire within their documented lifetime.
-        Changed values are recorded in the audit log.
+        Requires `platform.settings.manage`. Omitted fields stay unchanged. A
+        change applies to the next request of every client; public responses
+        that shared caches already hold expire within their documented
+        lifetime. Closing the instance admits the platform owner. Changed
+        values are recorded in the audit log.
       tags: [instance]
       security:
         - sessionCookie: []
@@ -970,8 +963,8 @@ paths:
         "409":
           description: >
             The instance cannot become private because the account that asks for
-            it is not admitted (`own_admission_missing`) or no admitted,
-            unrestricted account holds every permission (`last_administrator`).
+            it is not admitted (`own_admission_missing`) or no platform owner is
+            set (`platform_owner_missing`).
           content:
             application/json:
               schema:
@@ -981,8 +974,8 @@ paths:
       operationId: listInvitations
       summary: List invitations
       description: >
-        Requires `invitations.manage`. Newest first. Codes are never returned
-        after creation.
+        Requires `platform.members.manage`. Newest first. Codes are never
+        returned after creation.
       tags: [instance]
       security:
         - sessionCookie: []
@@ -1017,7 +1010,7 @@ paths:
       operationId: createInvitation
       summary: Create an invitation
       description: >
-        Requires `invitations.manage`. With `email`, the invitation is
+        Requires `platform.members.manage`. With `email`, the invitation is
         personal and can only be redeemed by a registration with that address;
         without it, anyone who has the code can redeem it once. The code and
         the link are returned only in this response and cannot be shown again.
@@ -1085,7 +1078,7 @@ paths:
     get:
       operationId: getInvitation
       summary: Get an invitation
-      description: Requires `invitations.manage`.
+      description: Requires `platform.members.manage`.
       tags: [instance]
       security:
         - sessionCookie: []
@@ -1112,7 +1105,7 @@ paths:
       operationId: revokeInvitation
       summary: Revoke an invitation
       description: >
-        Requires `invitations.manage`. Every invitation can be revoked until
+        Requires `platform.members.manage`. Every invitation can be revoked until
         the account that registered with it has verified its email address.
         Revoking an invitation that an unverified registration used also
         withdraws the admission that registration received from it; the
@@ -1152,7 +1145,9 @@ paths:
     get:
       operationId: listPermissions
       summary: List the permission catalog
-      description: Permissions are defined by the server and cannot be created.
+      description: >
+        Permissions are defined by the server and cannot be created. Ordered by
+        key.
       tags: [permissions]
       security:
         - sessionCookie: []
@@ -1172,10 +1167,13 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [key, description]
+                      required: [key, scope, description]
                       properties:
                         key:
                           $ref: "#/components/schemas/PermissionKey"
+                        scope:
+                          type: string
+                          enum: [platform, community, contribution]
                         description:
                           type: string
         "401":
@@ -1184,13 +1182,16 @@ paths:
     get:
       operationId: listRoles
       summary: List roles
-      description: Requires `roles.manage` or `roles.assign`.
+      description: >
+        Requires `platform.roles.view`, or `community.roles.assign` in any
+        community.
       tags: [permissions]
       security:
         - sessionCookie: []
       responses:
         "200":
-          description: All roles, ordered by name.
+          description: >
+            The six system roles, from platform owner to member.
           headers:
             Cache-Control:
               $ref: "#/components/headers/NoStore"
@@ -1202,7 +1203,6 @@ paths:
                 properties:
                   roles:
                     type: array
-                    maxItems: 200
                     items:
                       $ref: "#/components/schemas/Role"
         "401":
@@ -1211,64 +1211,22 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
     post:
       operationId: createRole
-      summary: Create a role
-      description: >
-        Requires `roles.manage` and every permission given to the new role.
-        At most 200 roles can exist.
+      summary: Create a role (no longer available)
+      description: Roles are fixed system roles. Always answers `410`.
+      deprecated: true
       tags: [permissions]
-      security:
-        - sessionCookie: []
-          csrfToken: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name]
-              properties:
-                name:
-                  $ref: "#/components/schemas/RoleName"
-                permissions:
-                  $ref: "#/components/schemas/PermissionKeys"
       responses:
-        "201":
-          description: The role was created.
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/NoStore"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RoleResponse"
-        "400":
-          description: >
-            The body is malformed (`invalid_request_body`), the name is
-            invalid (`invalid_role_name`) or a permission is unknown
-            (`unknown_permission`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          $ref: "#/components/responses/Unauthenticated"
-        "403":
-          $ref: "#/components/responses/ChangeForbidden"
-        "409":
-          description: >
-            Another role has this name, ignoring case (`role_name_taken`), or
-            the role limit is reached (`role_limit_reached`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+        "410":
+          $ref: "#/components/responses/RolesNotEditable"
   /api/v1/roles/{role_id}:
     parameters:
       - $ref: "#/components/parameters/RoleId"
     get:
       operationId: getRole
       summary: Get a role
-      description: Requires `roles.manage` or `roles.assign`.
+      description: >
+        Requires `platform.roles.view`, or `community.roles.assign` in any
+        community.
       tags: [permissions]
       security:
         - sessionCookie: []
@@ -1290,74 +1248,22 @@ paths:
           $ref: "#/components/responses/NotFound"
     patch:
       operationId: renameRole
-      summary: Rename a role
-      description: Requires `roles.manage` and every permission of the role.
+      summary: Rename a role (no longer available)
+      description: Roles are fixed system roles. Always answers `410`.
+      deprecated: true
       tags: [permissions]
-      security:
-        - sessionCookie: []
-          csrfToken: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name]
-              properties:
-                name:
-                  $ref: "#/components/schemas/RoleName"
       responses:
-        "200":
-          description: The renamed role.
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/NoStore"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RoleResponse"
-        "400":
-          description: >
-            The body is malformed (`invalid_request_body`) or the name is
-            invalid (`invalid_role_name`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          $ref: "#/components/responses/Unauthenticated"
-        "403":
-          $ref: "#/components/responses/ChangeForbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          description: "Another role has this name, ignoring case. Code: `role_name_taken`."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+        "410":
+          $ref: "#/components/responses/RolesNotEditable"
     delete:
       operationId: deleteRole
-      summary: Delete a role
-      description: >
-        Requires `roles.manage` and every permission of the role. The
-        permissions of every holder must not exceed those of the caller.
-        Removes the role from every account and bot that holds it.
+      summary: Delete a role (no longer available)
+      description: Roles are fixed system roles. Always answers `410`.
+      deprecated: true
       tags: [permissions]
-      security:
-        - sessionCookie: []
-          csrfToken: []
       responses:
-        "204":
-          description: The role was deleted.
-        "401":
-          $ref: "#/components/responses/Unauthenticated"
-        "403":
-          $ref: "#/components/responses/ChangeForbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/LastAdministrator"
+        "410":
+          $ref: "#/components/responses/RolesNotEditable"
   /api/v1/roles/{role_id}/permissions/{permission}:
     parameters:
       - $ref: "#/components/parameters/RoleId"
@@ -1365,64 +1271,123 @@ paths:
         in: path
         required: true
         schema:
-          $ref: "#/components/schemas/PermissionKey"
+          type: string
     put:
       operationId: grantRolePermission
-      summary: Add a permission to a role
-      description: >
-        Requires `roles.manage`, the permission itself and every permission
-        of the role. The permissions of every holder must not exceed those of
-        the caller. Adding a permission the role already has changes nothing.
+      summary: Add a permission to a role (no longer available)
+      description: Roles are fixed system roles. Always answers `410`.
+      deprecated: true
       tags: [permissions]
-      security:
-        - sessionCookie: []
-          csrfToken: []
       responses:
-        "204":
-          description: The role has the permission.
-        "401":
-          $ref: "#/components/responses/Unauthenticated"
-        "403":
-          $ref: "#/components/responses/ChangeForbidden"
-        "404":
-          description: "The role or permission does not exist. Code: `not_found`."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+        "410":
+          $ref: "#/components/responses/RolesNotEditable"
     delete:
       operationId: revokeRolePermission
-      summary: Remove a permission from a role
+      summary: Remove a permission from a role (no longer available)
+      description: Roles are fixed system roles. Always answers `410`.
+      deprecated: true
+      tags: [permissions]
+      responses:
+        "410":
+          $ref: "#/components/responses/RolesNotEditable"
+  /api/v1/role-grants:
+    get:
+      operationId: listRoleGrants
+      summary: List the holders of a role
       description: >
-        Requires `roles.manage` and every permission of the role. The
-        permissions of every holder must not exceed those of the caller.
-        Removing a permission the role does not have changes nothing.
+        Requires `platform.roles.view`; for community roles,
+        `community.roles.assign` in that community is enough. Newest first. For
+        `platform_owner` the list holds the owner as its only entry, or nothing.
       tags: [permissions]
       security:
         - sessionCookie: []
-          csrfToken: []
+      parameters:
+        - name: role
+          in: query
+          required: true
+          description: The key of a role other than `member`.
+          schema:
+            type: string
+            enum:
+              - platform_owner
+              - platform_admin
+              - platform_moderator
+              - community_admin
+              - community_moderator
+        - name: community
+          in: query
+          description: >
+            Required for community roles and not allowed for platform roles.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/AccountCursor"
+        - $ref: "#/components/parameters/PageLimit"
       responses:
-        "204":
-          description: The role no longer has the permission.
-        "401":
-          $ref: "#/components/responses/Unauthenticated"
-        "403":
-          $ref: "#/components/responses/ChangeForbidden"
-        "404":
-          description: "The role or permission does not exist. Code: `not_found`."
+        "200":
+          description: One page of holders.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [grants, next_cursor]
+                properties:
+                  grants:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RoleHolder"
+                  next_cursor:
+                    type: [string, "null"]
+        "400":
+          description: >
+            Codes: `invalid_role` (`role` is missing, unknown or `member`),
+            `scope_required`, `invalid_scope` (a platform role with
+            `community`, or an unknown community), `invalid_query` and
+            `invalid_cursor`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "409":
-          $ref: "#/components/responses/LastAdministrator"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/communities:
+    get:
+      operationId: listCommunities
+      summary: List communities
+      description: There is exactly one, the central community.
+      tags: [permissions]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: All communities.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [communities]
+                properties:
+                  communities:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Community"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
   /api/v1/identities:
     get:
       operationId: searchIdentities
       summary: Search or list accounts and bots
       description: >
-        Requires `accounts.admit`, `accounts.restrict`, `reports.manage` or
-        `roles.assign`.
+        Requires `platform.members.view`, or `community.members.view` in the
+        central community.
         With `query`, returns the accounts and bots whose username starts with
         `query`, ordered by username. Every character of `query` stands for
         itself; there are no further pages, a longer `query` narrows the
@@ -1444,12 +1409,13 @@ paths:
         - name: permission
           in: query
           description: >
-            Requires `reports.manage` or `roles.assign`. Only returns verified,
-            unrestricted accounts that hold this permission. With `reports.manage` these are the accounts that report
-            cases can be assigned to.
+            Requires `platform.moderation.resolve` or `platform.roles.view`.
+            Only returns verified, unrestricted accounts that hold
+            `platform.moderation.resolve`, the accounts that report cases can
+            be assigned to. `reports.manage` is an alias with the same result.
           schema:
             type: string
-            enum: [reports.manage]
+            enum: [platform.moderation.resolve, reports.manage]
         - name: cursor
           in: query
           description: >
@@ -1498,8 +1464,9 @@ paths:
       operationId: getIdentity
       summary: Get an account or bot
       description: >
-        Requires `accounts.admit`, `accounts.restrict`, `reports.manage` or
-        `roles.assign`. Returns the same fields as the search. The admission
+        Requires `platform.members.view`, or `community.members.view` in the
+        central community. Returns the fields of the search and what the
+        caller may do with the account. The admission
         and the invitation it came from are available from
         `/api/v1/instance/admissions/{identity_id}` and
         `/api/v1/instance/invitations/{invitation_id}`.
@@ -1515,7 +1482,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/FoundIdentity"
+                $ref: "#/components/schemas/IdentityDetails"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -1528,7 +1495,9 @@ paths:
     get:
       operationId: listIdentityRoles
       summary: List the roles of an account or bot
-      description: Requires `roles.assign`.
+      description: >
+        Requires `platform.roles.view`, or `community.roles.assign` in any
+        community.
       tags: [permissions]
       security:
         - sessionCookie: []
@@ -1547,7 +1516,7 @@ paths:
                   roles:
                     type: array
                     items:
-                      $ref: "#/components/schemas/RoleReference"
+                      $ref: "#/components/schemas/IdentityRole"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -1558,41 +1527,74 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdentityId"
       - $ref: "#/components/parameters/RoleId"
+      - name: community
+        in: query
+        description: >
+          Required for community roles and not allowed for platform roles.
+        schema:
+          type: string
+          format: uuid
     put:
       operationId: assignRole
-      summary: Assign a role to an account or bot
+      summary: Assign a role to an account
       description: >
-        Requires `roles.assign` and every permission of the role. The current
-        permissions of the account or bot must not exceed those of the caller.
-        Only verified accounts and bots can hold roles. Assigning a role that
-        is already held changes nothing.
+        `platform_admin` requires `platform.staff.manage`, `platform_moderator`
+        and `community_admin` require `platform.roles.assign`, and
+        `community_moderator` requires `platform.roles.assign` or
+        `community.roles.assign` in that community. The caller must outrank the
+        account and cannot assign a role to itself. Only verified accounts of
+        people can receive roles. Assigning a role that is already held changes
+        nothing.
       tags: [permissions]
       security:
         - sessionCookie: []
           csrfToken: []
       responses:
         "204":
-          description: The account or bot holds the role.
+          description: The account holds the role.
+        "400":
+          description: >
+            `scope_required` (a community role without `community`),
+            `invalid_scope` (a platform role with `community`, or an unknown
+            community) or `invalid_query`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/ChangeForbidden"
+          description: >
+            `csrf_token_invalid`, `account_restricted`, `role_not_assignable`
+            (`platform_owner`, `member` or a role the caller may not assign),
+            `owner_protected` (the account is the platform owner) or
+            `permission_denied` with `details.reason` `target_rank` (the account
+            is the caller or does not rank below it).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           description: >
-            The account is not verified or cannot hold roles. Code:
-            `identity_not_eligible`.
+            The account is not verified or cannot hold roles
+            (`identity_not_eligible`), or no platform owner is set
+            (`platform_owner_missing`).
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
     delete:
       operationId: unassignRole
-      summary: Remove a role from an account or bot
+      summary: Remove a role from an account
       description: >
-        Requires `roles.assign` and every permission of the role. The current
-        permissions of the account or bot must not exceed those of the caller.
+        Anyone can give up a role of their own. Otherwise `platform_admin`
+        requires `platform.staff.manage`, `platform_moderator` and
+        `community_admin` require `platform.roles.revoke`,
+        `community_moderator` requires `platform.roles.revoke` or
+        `community.roles.assign` in that community, and the caller must outrank
+        the account.
       tags: [permissions]
       security:
         - sessionCookie: []
@@ -1600,20 +1602,43 @@ paths:
       responses:
         "204":
           description: The role was removed.
+        "400":
+          description: >
+            `scope_required` (a community role without `community`),
+            `invalid_scope` (a platform role with `community`, or an unknown
+            community) or `invalid_query`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/ChangeForbidden"
+          description: >
+            `csrf_token_invalid`, `account_restricted`, `role_not_assignable`
+            (`platform_owner`, `member` or a role the caller may not remove),
+            `owner_protected` (the account is the platform owner) or
+            `permission_denied` with `details.reason` `target_rank` (the account
+            does not rank below the caller).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: >
-            The account, bot or role does not exist, or the role is not
-            assigned. Code: `not_found`.
+            The account or role does not exist, or the role is not assigned.
+            Code: `not_found`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          $ref: "#/components/responses/LastAdministrator"
+          description: >
+            No platform owner is set. Code: `platform_owner_missing`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/identities/{identity_id}/restrictions:
     parameters:
       - $ref: "#/components/parameters/IdentityId"
@@ -1621,7 +1646,8 @@ paths:
       operationId: listIdentityRestrictions
       summary: List the restrictions of an account or bot
       description: >
-        Requires `accounts.restrict`. Contains ended restrictions, newest
+        Requires `platform.members.suspend` or
+        `platform.moderation.suspend`. Contains ended restrictions, newest
         first.
       tags: [moderation]
       security:
@@ -1651,8 +1677,10 @@ paths:
       operationId: restrictIdentity
       summary: Restrict an account or bot
       description: >
-        Requires `accounts.restrict` and every permission that the roles of
-        the account or bot grant. The restriction applies to the next request
+        Requires `platform.members.suspend` or `platform.moderation.suspend`,
+        and a higher rank than the account or bot. With only
+        `platform.moderation.suspend`, `expires_at` is required and at most 30
+        days ahead. The restriction applies to the next request
         of every existing session, suspends all permissions and ends on its
         own at `expires_at`. Changes that are already being applied are
         completed before the restriction takes effect. Accounts that are not
@@ -1689,15 +1717,22 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/ChangeForbidden"
+          description: >
+            `csrf_token_invalid`, `account_restricted`, `permission_denied`
+            (with `details.reason` `target_rank` if the account does not rank
+            below the caller), `owner_protected` or
+            `restriction_exceeds_authority` (with `details.max_days`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           description: >
             The caller would restrict itself (`cannot_restrict_self`), an
-            active restriction exists (`already_restricted`), or no
-            unrestricted account holding every permission would remain
-            (`last_administrator`).
+            active restriction exists (`already_restricted`), or no platform
+            owner is set (`platform_owner_missing`).
           content:
             application/json:
               schema:
@@ -1706,7 +1741,9 @@ paths:
     get:
       operationId: listRestrictions
       summary: List restrictions
-      description: Requires `accounts.restrict`. Newest first.
+      description: >
+        Requires `platform.members.suspend` or `platform.moderation.suspend`.
+        Newest first.
       tags: [moderation]
       security:
         - sessionCookie: []
@@ -1735,8 +1772,10 @@ paths:
       operationId: liftRestriction
       summary: Lift a restriction
       description: >
-        Requires `accounts.restrict` and every permission that the roles of
-        the account or bot grant.
+        Requires `platform.members.suspend` or
+        `platform.moderation.unsuspend`, and a higher rank than the account or
+        bot. With only `platform.moderation.unsuspend`, only restrictions with
+        an expiry that last at most 30 days can be lifted.
       tags: [moderation]
       security:
         - sessionCookie: []
@@ -1779,13 +1818,21 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/ChangeForbidden"
+          description: >
+            `csrf_token_invalid`, `account_restricted`, `permission_denied`
+            (with `details.reason` `target_rank` if the account does not rank
+            below the caller), `owner_protected` or
+            `restriction_exceeds_authority` (with `details.max_days`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           description: >
-            The restriction has expired or was lifted. Code:
-            `restriction_ended`.
+            The restriction has expired or was lifted (`restriction_ended`), or
+            no platform owner is set (`platform_owner_missing`).
           content:
             application/json:
               schema:
@@ -1795,7 +1842,7 @@ paths:
       operationId: listAdmissions
       summary: List admitted accounts
       description: >
-        Requires `accounts.admit`. Lists the accounts that may use the
+        Requires `platform.members.manage`. Lists the accounts that may use the
         instance while it is private, latest admission first.
       tags: [instance]
       security:
@@ -1847,7 +1894,7 @@ paths:
       operationId: listPendingAccounts
       summary: List accounts waiting for admission
       description: >
-        Requires `accounts.admit`. Lists verified accounts of people that have
+        Requires `platform.members.manage`. Lists verified accounts of people that have
         no admission, newest registration first. These accounts lose access
         while the instance is private. Unverified accounts and bots are never
         listed. Email addresses are never returned.
@@ -1896,7 +1943,7 @@ paths:
       operationId: summarizeAdmissions
       summary: Count admitted and waiting accounts
       description: >
-        Requires `accounts.admit`. Counts verified accounts of people with an
+        Requires `platform.members.manage`. Counts verified accounts of people with an
         admission (`admitted`) and without one (`waiting`). Restricted
         accounts are counted too.
       tags: [instance]
@@ -1930,7 +1977,7 @@ paths:
     get:
       operationId: getAdmission
       summary: Get the admission of an account
-      description: Requires `accounts.admit`.
+      description: Requires `platform.members.manage`.
       tags: [instance]
       security:
         - sessionCookie: []
@@ -1960,7 +2007,7 @@ paths:
       operationId: grantAdmission
       summary: Admit an account
       description: >
-        Requires `accounts.admit`. Only accounts with a verified email
+        Requires `platform.members.manage`. Only accounts with a verified email
         address can be admitted. An admission grants no permissions and does
         not lift a restriction; restricted accounts can be admitted. While
         the instance is public, admissions have no effect but can be
@@ -1996,8 +2043,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: >
-            The account is not verified, or it is a bot. Code:
-            `account_not_eligible`.
+            The account is not verified or is a bot (`account_not_eligible`),
+            or no platform owner is set (`platform_owner_missing`).
           content:
             application/json:
               schema:
@@ -2006,9 +2053,9 @@ paths:
       operationId: withdrawAdmission
       summary: Withdraw the admission of an account
       description: >
-        Requires `accounts.admit` and every permission that the roles of the
-        account grant. Applies to the next request of every session of the
-        account. Sessions, roles and contributions are kept.
+        Requires `platform.members.manage` and a higher rank than the account.
+        Applies to the next request of every session of the account. Sessions,
+        roles and contributions are kept.
       tags: [instance]
       security:
         - sessionCookie: []
@@ -2019,7 +2066,15 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/AdmissionChangeForbidden"
+          description: >
+            `csrf_token_invalid`, `account_restricted`, `permission_denied`
+            (with `details.reason` `target_rank` if the account does not rank
+            below the caller), `owner_protected` or `instance_access_required`
+            (the instance is private and the caller is not admitted).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: >
             The account does not exist or is not admitted. Code: `not_found`.
@@ -2030,9 +2085,8 @@ paths:
         "409":
           description: >
             The caller would withdraw its own admission
-            (`cannot_withdraw_own_admission`), or the private instance would
-            have no admitted, unrestricted account holding every permission
-            (`last_administrator`).
+            (`cannot_withdraw_own_admission`), or no platform owner is set
+            (`platform_owner_missing`).
           content:
             application/json:
               schema:
@@ -2042,7 +2096,7 @@ paths:
       operationId: listAuditLogEntries
       summary: List audit log entries
       description: >
-        Requires `audit_log.read`. Entries are ordered from newest to oldest
+        Requires `platform.audit.view`. Entries are ordered from newest to oldest
         and cannot be changed or deleted through the API. All filters can be
         combined with each other and with `before`; an entry is returned only
         if it matches every given filter.
@@ -2061,14 +2115,14 @@ paths:
         - name: action
           in: query
           description: >
-            An exact action such as `role.created`, or every action of a
+            An exact action such as `role.assigned`, or every action of a
             domain such as `role.*`.
           schema:
             type: string
             pattern: "^[a-z][a-z_]*(\\.\\*|(\\.[a-z][a-z_]*)+)$"
           examples:
             exact:
-              value: role.created
+              value: role.assigned
             domain:
               value: role.*
         - name: target_type
@@ -2145,7 +2199,7 @@ paths:
       operationId: listRedactions
       summary: List redactions
       description: >
-        Requires `content.redact` or `audit_log.read`. Lists the stored
+        Requires `content.redact` or `platform.audit.view`. Lists the stored
         redactions, newest first, with identifiers and counts only. Draft
         identifiers are never returned. `register` is `written` once the
         takedown register holds the entry and `pending` until then.
@@ -2206,7 +2260,7 @@ paths:
       operationId: redactContent
       summary: Redact published content irreversibly
       description: >
-        Requires `content.redact`, and `media.remove` in addition if
+        Requires `content.redact`, and `content.media.manage` in addition if
         `targets.media` is set. Rewrites the stored revisions of an article so
         that the targeted elements, summaries, addresses and address change
         reasons are no longer served, remaps the identifiers of the current
@@ -3904,8 +3958,9 @@ paths:
       operationId: protectArticle
       summary: Protect an article from changes
       description: >
-        Requires `articles.protect`. Replaces an active protection. Until it
-        expires or is lifted, only accounts with `articles.edit_protected` can
+        Requires `content.article.protect` in the article's community.
+        Replaces an active protection. Until it expires or is lifted, only
+        accounts with `content.article.edit_protected` in that community can
         publish or restore revisions, publish drafts of the article, or change
         its language, address, text kind or translation links. Drafts and
         translations into other languages stay possible.
@@ -3954,7 +4009,8 @@ paths:
       operationId: liftArticleProtection
       summary: Lift the active protection of an article
       description: >
-        Requires `articles.protect`. Changes nothing if the article is not
+        Requires `content.article.protect` in the article's community. Changes
+        nothing if the article is not
         protected.
       tags: [moderation]
       security:
@@ -3976,7 +4032,8 @@ paths:
       operationId: listArticleProtections
       summary: List the protections of an article
       description: >
-        Requires `articles.protect`. Contains ended protections, newest first.
+        Requires `content.article.protect` in the article's community. Contains
+        ended protections, newest first.
       tags: [moderation]
       security:
         - sessionCookie: []
@@ -4016,7 +4073,9 @@ paths:
     get:
       operationId: listProtections
       summary: List article protections
-      description: Requires `articles.protect`. Newest first.
+      description: >
+        Requires `content.article.protect` in the central community. Newest
+        first.
       tags: [moderation]
       security:
         - sessionCookie: []
@@ -4376,7 +4435,8 @@ paths:
       operationId: listCommentsForModeration
       summary: List comments for moderation
       description: >
-        Requires `discussions.moderate`. Returns comments of every state,
+        Requires `community.moderation.hide` in the article's community, or in
+        the central community without an article filter. Returns comments of every state,
         newest first, with their author. Only visible comments carry an
         excerpt of their text; removed and erased comments carry no text at
         all. Use `/api/v1/comments/{comment_id}/moderation` for the full text
@@ -4631,7 +4691,8 @@ paths:
       operationId: getCommentForModeration
       summary: Get a comment for moderation
       description: >
-        Requires `discussions.moderate`. Returns the author, and the text of a
+        Requires `community.moderation.hide` in the article's community.
+        Returns the author, and the text of a
         removed comment unless it was erased.
       tags: [discussions]
       security:
@@ -4661,7 +4722,8 @@ paths:
       operationId: removeComment
       summary: Remove a comment
       description: >
-        Requires `discussions.moderate`. Hides the text and author of a
+        Requires `community.moderation.hide` in the article's community. Hides
+        the text and author of a
         comment. With `erase` the text is also irreversibly erased, which is
         possible for comments that are already removed. Every change is
         recorded in the audit log without the text; repeating the request
@@ -4720,7 +4782,8 @@ paths:
       operationId: restoreComment
       summary: Restore a removed comment
       description: >
-        Requires `discussions.moderate`. Shows a removed comment again and
+        Requires `community.moderation.hide` in the article's community. Shows
+        a removed comment again and
         records it in the audit log. Nothing changes if the comment is visible.
       tags: [discussions]
       security:
@@ -5812,7 +5875,7 @@ paths:
       operationId: listBots
       summary: List bots for the moderation team
       description: >
-        Requires `bots.manage`. Lists all bots, newest first, in the
+        Requires `platform.bots.manage`. Lists all bots, newest first, in the
         moderation view: moderators are named in `disabled`, `capabilities`
         and `last_decisions`.
       tags: [bots]
@@ -5979,7 +6042,7 @@ paths:
       summary: Get a bot
       description: >
         Returns the bot of the authenticated account. Bots of other accounts
-        answer `404`, except for holders of `bots.manage`, who can read every
+        answer `404`, except for holders of `platform.bots.manage`, who can read every
         bot.
       tags: [bots]
       security:
@@ -6140,7 +6203,7 @@ paths:
       description: >
         Retiring is permanent. It revokes every token of the bot, ends its
         capabilities and withdraws its open capability requests. The username
-        stays reserved. The owner and holders of `bots.manage` can retire a
+        stays reserved. The owner and holders of `platform.bots.manage` can retire a
         bot; every other account gets `404`.
       tags: [bots]
       security:
@@ -6373,7 +6436,7 @@ paths:
       operationId: revokeAllBotTokens
       summary: Revoke every token of a bot
       description: >
-        The owner and holders of `bots.manage` can revoke the tokens; every
+        The owner and holders of `platform.bots.manage` can revoke the tokens; every
         other account gets `404`. Revoking tokens that are already revoked
         changes nothing.
       tags: [bots]
@@ -6427,7 +6490,7 @@ paths:
       operationId: grantBotCapability
       summary: Grant a capability to a bot
       description: >
-        Requires `bots.manage`. Grants the capability and closes an open
+        Requires `platform.bots.manage`. Grants the capability and closes an open
         request for it as `granted`. Granting a capability the bot already
         holds changes nothing. Moderators cannot grant capabilities to their
         own bots. The owner sees the note. Recorded in the audit log as
@@ -6471,7 +6534,7 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           description: >
-            The account lacks `bots.manage` (`permission_denied`) or the
+            The account lacks `platform.bots.manage` (`permission_denied`) or the
             `X-CSRF-Token` header is invalid (`csrf_token_invalid`), or the bot belongs to the moderator (`cannot_grant_own_bot`).
           content:
             application/json:
@@ -6491,7 +6554,7 @@ paths:
       operationId: revokeBotCapability
       summary: Revoke a capability of a bot
       description: >
-        Requires `bots.manage`. Ends the current grant; publications that are
+        Requires `platform.bots.manage`. Ends the current grant; publications that are
         in progress fail with `missing_capability`. The optional note explains
         the revocation; the owner sees it in `ended_capabilities`. Revoking a
         capability the bot does not hold changes nothing, including the note
@@ -6536,7 +6599,7 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           description: >
-            The account lacks `bots.manage` (`permission_denied`) or the
+            The account lacks `platform.bots.manage` (`permission_denied`) or the
             `X-CSRF-Token` header is invalid (`csrf_token_invalid`).
           content:
             application/json:
@@ -6549,7 +6612,7 @@ paths:
       operationId: declineBotCapabilityRequest
       summary: Decline a capability request
       description: >
-        Requires `bots.manage`. Closes an open request as `declined`. The
+        Requires `platform.bots.manage`. Closes an open request as `declined`. The
         owner sees the note in `last_decisions`. Recorded in the audit log as
         `bot.capability_request_declined`, without the note.
       tags: [bots]
@@ -6597,7 +6660,7 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           description: >
-            The account lacks `bots.manage` (`permission_denied`) or the
+            The account lacks `platform.bots.manage` (`permission_denied`) or the
             `X-CSRF-Token` header is invalid (`csrf_token_invalid`).
           content:
             application/json:
@@ -6616,7 +6679,7 @@ paths:
       operationId: disableBot
       summary: Disable a bot
       description: >
-        Requires `bots.manage`. A disabled bot keeps its tokens and
+        Requires `platform.bots.manage`. A disabled bot keeps its tokens and
         capabilities but every token answers `403 bot_inactive` until the
         bot is enabled again; publications in progress fail. Disabling a
         disabled bot changes nothing and keeps the first reason. The owner
@@ -6661,7 +6724,7 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           description: >
-            The account lacks `bots.manage` (`permission_denied`) or the
+            The account lacks `platform.bots.manage` (`permission_denied`) or the
             `X-CSRF-Token` header is invalid (`csrf_token_invalid`).
           content:
             application/json:
@@ -6680,7 +6743,7 @@ paths:
       operationId: enableBot
       summary: Enable a disabled bot
       description: >
-        Requires `bots.manage`. Enabling a bot that is not disabled changes
+        Requires `platform.bots.manage`. Enabling a bot that is not disabled changes
         nothing. Moderators cannot enable their own bots. Recorded in the
         audit log as `bot.enabled`.
       tags: [bots]
@@ -6703,7 +6766,7 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           description: >
-            The account lacks `bots.manage` (`permission_denied`) or the
+            The account lacks `platform.bots.manage` (`permission_denied`) or the
             `X-CSRF-Token` header is invalid (`csrf_token_invalid`), or the bot belongs to the moderator (`cannot_enable_own_bot`).
           content:
             application/json:
@@ -7405,7 +7468,7 @@ paths:
       operationId: listMediaForModeration
       summary: List media for the moderation team
       description: >
-        Requires `media.remove`. Lists media of every owner, state and
+        Requires `content.media.manage`. Lists media of every owner, state and
         visibility, newest first. Entries contain metadata and usage counts
         only: no attribution, no description and no image, also not for
         unpublished media.
@@ -7733,7 +7796,7 @@ paths:
       summary: Remove media
       description: >
         Stops delivering media, for example after a copyright or privacy
-        complaint. Requires `media.remove`, checked again in the same
+        complaint. Requires `content.media.manage`, checked again in the same
         transaction as the removal, and is recorded in the audit log.
         Revisions keep their reference, and repeating the request changes
         nothing. The removal is also written to the takedown register, so a
@@ -7885,7 +7948,7 @@ paths:
       operationId: listReportCases
       summary: List report cases
       description: >
-        Requires `reports.manage`. Lists case metadata, newest first, without
+        Requires `platform.moderation.view`. Lists case metadata, newest first, without
         any case file data. All filters can be combined with each other and
         with `cursor`. Responses are sent with `Cache-Control: no-store`.
       tags: [reports]
@@ -7966,7 +8029,7 @@ paths:
       operationId: showReportCase
       summary: Show a report case
       description: >
-        Requires `reports.manage`. Returns the metadata, the decrypted case
+        Requires `platform.moderation.view`. Returns the metadata, the decrypted case
         file (`null` once deleted) and all events with their decrypted notes.
         Every view is recorded in the audit log as `report.case_viewed`.
       tags: [reports]
@@ -8014,7 +8077,7 @@ paths:
       operationId: addReportCaseEvent
       summary: Add an event to a report case
       description: >
-        Requires `reports.manage`. The case, its event and the audit entry
+        Requires `platform.moderation.resolve`. The case, its event and the audit entry
         `report.updated` change in one transaction while the case is locked.
         States: `received`, `acknowledged`, `in_review`, `decided`, `closed`.
         `acknowledged` (from `received`), `assessment` (from `acknowledged` or
@@ -8027,7 +8090,7 @@ paths:
         is `invalid_case_transition`. `urgency` is accepted with `urgency_set`
         and `assessment`, `decision` is required with `decided`, `assigned_to`
         (a username) is required with `assigned` and must belong to a verified
-        account that holds `reports.manage`, and `affected` (identifiers only,
+        account that holds `platform.moderation.resolve`, and `affected` (identifiers only,
         replacing the previous set) is accepted with `assessment` and
         `decided`.
       tags: [reports]
@@ -8100,7 +8163,7 @@ paths:
       operationId: deleteReportCaseFile
       summary: Delete the case file of a report case
       description: >
-        Requires `reports.manage`. Irreversibly deletes the encrypted target
+        Requires `platform.moderation.resolve`. Irreversibly deletes the encrypted target
         address, description, contact address, the copy of a reported comment
         and all notes of the case; no ciphertext remains. The metadata and the
         events stay. Records the event `case_file_deleted` and the audit entry
@@ -8229,6 +8292,11 @@ components:
       name: role_id
       in: path
       required: true
+      description: >
+        Identifier of a system role, `726f6c65-0000-4000-8000-00000000000N`
+        with N from 1 to 6 for `platform_owner`, `platform_admin`,
+        `platform_moderator`, `community_admin`, `community_moderator` and
+        `member`.
       schema:
         type: string
         format: uuid
@@ -9461,21 +9529,34 @@ components:
     PermissionKey:
       type: string
       enum:
-        - accounts.admit
-        - accounts.restrict
-        - articles.edit_protected
-        - articles.protect
-        - audit_log.read
-        - bots.manage
+        - community.members.view
+        - community.moderation.hide
+        - community.roles.assign
+        - content.article.create
+        - content.article.edit
+        - content.article.edit_protected
+        - content.article.protect
+        - content.article.publish
+        - content.article.restore
+        - content.discussion.comment
+        - content.media.manage
+        - content.media.upload
         - content.redact
-        - discussions.moderate
-        - instance.configure
-        - invitations.manage
-        - media.remove
-        - reports.manage
-        - roles.assign
-        - roles.manage
-        - system.view
+        - platform.audit.view
+        - platform.bots.manage
+        - platform.members.manage
+        - platform.members.suspend
+        - platform.members.view
+        - platform.moderation.resolve
+        - platform.moderation.suspend
+        - platform.moderation.unsuspend
+        - platform.moderation.view
+        - platform.roles.assign
+        - platform.roles.revoke
+        - platform.roles.view
+        - platform.settings.manage
+        - platform.settings.view
+        - platform.staff.manage
     InstanceAccess:
       type: string
       enum: [private, public]
@@ -10396,6 +10477,7 @@ components:
         - ended_by
         - end_note
         - state
+        - liftable
       properties:
         id:
           type: string
@@ -10433,6 +10515,9 @@ components:
         state:
           type: string
           enum: [active, expired, lifted]
+        liftable:
+          type: boolean
+          description: Whether the caller may lift this restriction.
     RestrictionResponse:
       type: object
       required: [restriction]
@@ -10596,7 +10681,7 @@ components:
           type: [boolean, "null"]
           description: >
             Whether an account restriction is active. `null` for callers without
-            `accounts.restrict`.
+            `platform.members.suspend` or `platform.moderation.suspend`.
     FoundIdentity:
       type: object
       required: [id, username, display_name, kind, verified, restricted, created_at]
@@ -10619,7 +10704,7 @@ components:
           type: [boolean, "null"]
           description: >
             Whether an account restriction is active. `null` for callers without
-            `accounts.restrict`.
+            `platform.members.suspend` or `platform.moderation.suspend`.
         created_at:
           type: string
           format: date-time
@@ -10629,28 +10714,33 @@ components:
       description: Ordered by key.
       items:
         $ref: "#/components/schemas/PermissionKey"
-    RoleName:
-      type: string
-      description: >
-        1 to 64 characters after trimming, without control, invisible or
-        bidirectional formatting characters. Unique ignoring case.
     Role:
       type: object
-      required: [id, name, permissions, created_at, updated_at]
+      required: [id, key, name, scope, rank, permissions, assignable_by, holder_count]
       properties:
         id:
           type: string
           format: uuid
+        key:
+          $ref: "#/components/schemas/RoleKey"
         name:
           type: string
+          description: English fallback; clients label roles by `key`.
+        scope:
+          type: string
+          enum: [platform, community]
+        rank:
+          $ref: "#/components/schemas/Rank"
         permissions:
           $ref: "#/components/schemas/PermissionKeys"
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
+        assignable_by:
+          type: array
+          description: Keys of the roles that can assign this role.
+          items:
+            $ref: "#/components/schemas/RoleKey"
+        holder_count:
+          type: [integer, "null"]
+          description: Null for `member`, which every account holds implicitly.
     RoleResponse:
       type: object
       required: [role]
@@ -10659,13 +10749,173 @@ components:
           $ref: "#/components/schemas/Role"
     RoleReference:
       type: object
-      required: [id, name]
+      required: [id, key, name, community_id]
       properties:
         id:
           type: string
           format: uuid
+        key:
+          $ref: "#/components/schemas/RoleKey"
         name:
           type: string
+        community_id:
+          type: [string, "null"]
+          format: uuid
+          description: Null for platform roles.
+    RoleKey:
+      type: string
+      enum:
+        - platform_owner
+        - platform_admin
+        - platform_moderator
+        - community_admin
+        - community_moderator
+        - member
+    Rank:
+      type: integer
+      minimum: 0
+      maximum: 5
+      description: >
+        5 platform owner, 4 platform administrator, 3 platform moderator,
+        2 community administrator, 1 community moderator, 0 member.
+    IdentityRole:
+      allOf:
+        - $ref: "#/components/schemas/RoleReference"
+        - type: object
+          required: [granted_by, created_at]
+          properties:
+            granted_by:
+              type: [string, "null"]
+              format: uuid
+            created_at:
+              type: string
+              format: date-time
+    RoleHolder:
+      type: object
+      required: [identity, role, community_id, granted_by, created_at]
+      properties:
+        identity:
+          type: object
+          required: [id, username, display_name, kind]
+          properties:
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+            display_name:
+              type: string
+            kind:
+              type: string
+              enum: [user, bot, organization, system]
+        role:
+          $ref: "#/components/schemas/RoleKey"
+        community_id:
+          type: [string, "null"]
+          format: uuid
+        granted_by:
+          type: [string, "null"]
+          format: uuid
+          description: >
+            Null for the platform owner and for grants made on the command
+            line.
+        created_at:
+          type: string
+          format: date-time
+    Community:
+      type: object
+      required: [id, key, central]
+      properties:
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+        central:
+          type: boolean
+    CommunityAuthority:
+      allOf:
+        - $ref: "#/components/schemas/Community"
+        - type: object
+          required: [permissions]
+          properties:
+            permissions:
+              $ref: "#/components/schemas/PermissionKeys"
+    AccountPermissions:
+      type: object
+      required:
+        - owner
+        - rank
+        - roles
+        - permissions
+        - platform
+        - communities
+        - contributions
+        - restriction
+      properties:
+        owner:
+          type: boolean
+          description: >
+            Whether the account is the platform owner. `roles` has no entry for
+            that role.
+        rank:
+          $ref: "#/components/schemas/Rank"
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleReference"
+        permissions:
+          description: The same as `platform`.
+          $ref: "#/components/schemas/PermissionKeys"
+        platform:
+          $ref: "#/components/schemas/PermissionKeys"
+        communities:
+          type: array
+          description: Communities in which the account holds any permission.
+          items:
+            $ref: "#/components/schemas/CommunityAuthority"
+        contributions:
+          $ref: "#/components/schemas/PermissionKeys"
+        restriction:
+          description: >
+            What the account may restrict, or null if it may not restrict
+            accounts.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [max_days]
+              properties:
+                max_days:
+                  type: [integer, "null"]
+                  enum: [30, null]
+                  description: The longest restriction in days, or null without a limit.
+    IdentityDetails:
+      allOf:
+        - $ref: "#/components/schemas/FoundIdentity"
+        - type: object
+          required: [owner, rank, manageable, assignable_roles, revocable_roles]
+          properties:
+            owner:
+              type: boolean
+              description: Whether this account is the platform owner.
+            rank:
+              $ref: "#/components/schemas/Rank"
+            manageable:
+              type: boolean
+              description: >
+                Whether rank allows the caller to restrict the account, lift
+                its restriction or withdraw its admission. The permission for
+                the action is still required.
+            assignable_roles:
+              type: array
+              description: The roles the caller may assign to this account.
+              items:
+                $ref: "#/components/schemas/RoleReference"
+            revocable_roles:
+              type: array
+              description: The roles the caller may remove from this account.
+              items:
+                $ref: "#/components/schemas/RoleReference"
     RedactionCaseReference:
       type: string
       pattern: "^[A-Za-z0-9._-]{1,100}$"
@@ -10884,7 +11134,7 @@ components:
               type: array
               description: >
                 Media to remove in the same transaction. Requires
-                `media.remove` as well.
+                `content.media.manage` as well.
               items:
                 type: string
                 format: uuid
@@ -11254,10 +11504,13 @@ components:
             `bot.capability_granted`, `bot.capability_revoked`,
             `bot.capability_request_declined`, `bot.disabled` and
             `bot.enabled`; their target has the type `identity` and is the
-            bot.
-          examples: [role.created, role.assigned, administrator.granted]
+            bot. Role changes are `role.assigned` and `role.unassigned`, with
+            `role_id`, `role_key`, `role_name` and `community_id` in
+            `details`. The command line records `administrator.granted` and
+            `platform_owner.assigned`.
+          examples: [role.assigned, role.unassigned, administrator.granted, platform_owner.assigned]
         actor:
-          description: Null for actions run on the server, such as granting the first administrator.
+          description: Null for actions run on the server, such as setting the platform owner.
           oneOf:
             - type: "null"
             - type: object
@@ -14422,8 +14675,10 @@ components:
                 `current_version` for `draft_conflict`, `profile_conflict` and
                 `comment_conflict`, `field` for `invalid_comment`,
                 `licence` and `reason` for `licence_consent_required`,
-                `reason` and `expires_at` for `account_restricted`, or
-                `expires_at` for `article_protected`.
+                `reason` and `expires_at` for `account_restricted`,
+                `expires_at` for `article_protected`, `reason` for
+                `permission_denied` refused by rank, or `max_days` for
+                `restriction_exceeds_authority`.
               properties:
                 head_revision_id:
                   type: string
@@ -14434,8 +14689,9 @@ components:
                   type: string
                   description: >
                     `missing` or `terms_changed` for
-                    `licence_consent_required`, and the text shown to the
-                    account for `account_restricted`.
+                    `licence_consent_required`, the text shown to the
+                    account for `account_restricted`, and `target_rank` for
+                    `permission_denied`.
                 expires_at:
                   type: [string, "null"]
                   format: date-time
@@ -14447,6 +14703,8 @@ components:
                   format: uuid
                 field:
                   type: string
+                max_days:
+                  type: integer
                 current_version:
                   type: integer
                 current_language:
@@ -14709,6 +14967,8 @@ components:
         has not confirmed the current licence terms, `bot_rules_outdated`
         means the owner has not accepted the current bot rules for the bot,
         and `account_restricted` also applies when the owner is restricted.
+        `permission_denied` means the account may not make this kind of
+        contribution.
       content:
         application/json:
           schema:
@@ -14718,9 +14978,11 @@ components:
         The `X-CSRF-Token` header is missing or invalid
         (`csrf_token_invalid`), the account is restricted
         (`account_restricted`; `details` contains `reason` and `expires_at`),
-        or an article is protected and the account lacks
-        `articles.edit_protected` (`article_protected`; `details` contains
-        `expires_at`). Bots hold no permissions and are always rejected on
+        the account may not make this kind of contribution
+        (`permission_denied`), or an article is protected and the account
+        lacks `content.article.edit_protected` in its community
+        (`article_protected`; `details` contains `expires_at`). Bots hold no
+        permissions and are always rejected on
         protected articles. Bot-specific codes are `missing_capability`,
         `owner_consent_required`, `bot_rules_outdated` and
         `account_restricted` for a restricted owner.
@@ -14764,11 +15026,10 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
-    LastAdministrator:
+    RolesNotEditable:
       description: >
-        The change would leave no unrestricted account holding every
-        permission. On a private instance only admitted accounts count. Code:
-        `last_administrator`.
+        Roles are fixed system roles and cannot be created or changed. Code:
+        `roles_not_editable`.
       content:
         application/json:
           schema:

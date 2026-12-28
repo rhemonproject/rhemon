@@ -53,17 +53,12 @@ pub enum AccessCommandError {
     #[error("the account {0} is not admitted")]
     NotAdmitted(String),
     #[error(
-        "the instance stays public: no unrestricted administrator is admitted. Run \
-         `rhemon_api admit-account <username>` for an administrator first, or \
-         `rhemon_api grant-administrator <username>` for an admitted account"
+        "the instance stays public: no platform owner is set. Run \
+         `rhemon_api set-platform-owner <username>` first"
     )]
-    NoAdmittedAdministrator,
-    #[error(
-        "the admission of {0} stays: no other unrestricted administrator is admitted to the \
-         private instance. Admit another administrator first, or make the instance public with \
-         `rhemon_api configure-instance-access --access public`"
-    )]
-    LastAdmittedAdministrator(String),
+    PlatformOwnerMissing,
+    #[error("the admission of {0} stays: the platform owner is always admitted")]
+    OwnerAdmission(String),
     #[error("failed to read or change the instance settings: {0}")]
     Settings(#[source] SettingsError),
     #[error("failed to change admissions: {0}")]
@@ -72,8 +67,8 @@ pub enum AccessCommandError {
 
 impl AccessCommandError {
     fn from_settings(error: SettingsError) -> Self {
-        if error.leaves_no_administrator() {
-            Self::NoAdmittedAdministrator
+        if error.is_owner_missing() {
+            Self::PlatformOwnerMissing
         } else {
             Self::Settings(error)
         }
@@ -85,7 +80,7 @@ impl AccessCommandError {
             AdmissionError::UnknownAccount => Self::UnknownAccount(username),
             AdmissionError::AccountNotEligible => Self::AccountNotEligible(username),
             AdmissionError::NotAdmitted => Self::NotAdmitted(username),
-            error if error.leaves_no_administrator() => Self::LastAdmittedAdministrator(username),
+            error if error.protects_owner() => Self::OwnerAdmission(username),
             error => Self::Admission(error),
         }
     }
@@ -369,15 +364,22 @@ mod tests {
 
     #[test]
     fn explains_refusals_to_the_operator() {
-        let refused = AccessCommandError::NoAdmittedAdministrator;
-        assert!(refused.to_string().contains("admit-account <username>"));
+        let refused = AccessCommandError::PlatformOwnerMissing;
+        assert!(
+            refused
+                .to_string()
+                .contains("set-platform-owner <username>")
+        );
         let refused =
             AccessCommandError::from_admission(AdmissionError::AccountNotEligible, "jane");
         assert!(refused.to_string().contains("unverified or a bot"));
         let refused = AccessCommandError::from_admission(AdmissionError::UnknownAccount, "jane");
         assert_eq!(refused.to_string(), "no account has the username jane");
-        let refused = AccessCommandError::LastAdmittedAdministrator("jane".to_owned());
-        assert!(refused.to_string().contains("--access public"));
+        let refused = AccessCommandError::OwnerAdmission("jane".to_owned());
+        assert_eq!(
+            refused.to_string(),
+            "the admission of jane stays: the platform owner is always admitted"
+        );
         let refused = AccessCommandError::from_admission(AdmissionError::NotAdmitted, "jane");
         assert_eq!(refused.to_string(), "the account jane is not admitted");
         assert_eq!(describe_bulk_admission(2), "admitted 2 verified accounts");

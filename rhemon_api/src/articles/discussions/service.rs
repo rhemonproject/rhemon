@@ -17,20 +17,27 @@ use super::{
     repository::{self, CommentRow, ListedCommentRow, LockedCommentRow, NewComment, ThreadRow},
 };
 use crate::{
-    accounts::{AccountRestricted, ContributionError, IdentityId, require_unrestricted},
+    accounts::{
+        AccountRestricted, ContributionError, ContributionRefused, IdentityId, require_contribution,
+    },
     articles::{
         ArticleId, ArticleLookup, ArticleReference, FindArticleError, PageSize, TextKind,
-        previews::shorten_excerpt, repository::find_article_head, service::fetch_limit,
+        previews::shorten_excerpt,
+        repository::{find_article_community, find_article_head},
+        service::fetch_limit,
     },
     audit::{AuditEvent, record_audit_event},
     content_language::ContentLanguage,
     moderation::ActorReference,
-    permissions::{Permission, RoleError, authorize, authorize_in_transaction},
+    permissions::{
+        CENTRAL_COMMUNITY, CommunityId, CommunityPermission, Contribution, RoleError,
+        authorize_in_community, authorize_in_community_in_transaction, find_authority,
+    },
 };
 
 const PREVIEWED_REPLIES: u8 = 3;
 const READ_SNAPSHOT: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY";
-const MODERATION_PERMISSION: [Permission; 1] = [Permission::DiscussionsModerate];
+const MODERATION_PERMISSION: CommunityPermission = CommunityPermission::CommunityModerationHide;
 
 #[derive(Debug, thiserror::Error)]
 pub(super) enum CreateCommentError {
@@ -47,6 +54,8 @@ pub(super) enum CreateCommentError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
@@ -60,6 +69,8 @@ pub(super) enum EditCommentError {
     StaleVersion { current: i64 },
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -88,6 +99,7 @@ impl From<ContributionError> for CreateCommentError {
     fn from(error: ContributionError) -> Self {
         match error {
             ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Refused(refused) => refused.into(),
             ContributionError::Database(error) => Self::Database(error),
         }
     }
@@ -97,6 +109,7 @@ impl From<ContributionError> for EditCommentError {
     fn from(error: ContributionError) -> Self {
         match error {
             ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Refused(refused) => refused.into(),
             ContributionError::Database(error) => Self::Database(error),
         }
     }
@@ -238,7 +251,7 @@ async fn begin_author_write(
 ) -> Result<Transaction<'static, Postgres>, ContributionError> {
     let mut transaction = db.begin().await?;
     repository::lock_author_comments(&mut transaction, author).await?;
-    require_unrestricted(&mut transaction, author).await?;
+    require_contribution(&mut transaction, author, &[Contribution::DiscussionComment]).await?;
     Ok(transaction)
 }
 
@@ -362,7 +375,9 @@ pub(super) async fn find_comment_for_moderation(
     moderator: IdentityId,
     id: CommentId,
 ) -> Result<ModeratedComment, ModerateCommentError> {
-    authorize(db, moderator, &MODERATION_PERMISSION).await?;
+    require_moderating_anywhere(db, moderator).await?;
+    let community = find_comment_community(db, id).await?;
+    authorize_in_community(db, moderator, MODERATION_PERMISSION, community).await?;
     repository::find_comment_for_moderation(db, id)
         .await?
         .map(ModeratedComment::from)
@@ -377,7 +392,7 @@ pub(super) async fn list_comments_for_moderation(
     before: Option<CommentCursor>,
     page_size: PageSize,
 ) -> Result<ListedCommentPage, ModerateCommentError> {
-    authorize(db, moderator, &MODERATION_PERMISSION).await?;
+    require_moderating_anywhere(db, moderator).await?;
     let mut snapshot = db.begin_with(READ_SNAPSHOT).await?;
     let article = match article {
         Some(lookup) => Some(
@@ -388,6 +403,13 @@ pub(super) async fn list_comments_for_moderation(
         ),
         None => None,
     };
+    let community = match article {
+        Some(article) => find_article_community(&mut *snapshot, article)
+            .await?
+            .ok_or(ModerateCommentError::NotFound)?,
+        None => CENTRAL_COMMUNITY,
+    };
+    authorize_in_community(&mut *snapshot, moderator, MODERATION_PERMISSION, community).await?;
     let fetched = i64::from(page_size.get()) + 1;
     let mut rows =
         repository::list_comments_for_moderation(&mut snapshot, article, filter, before, fetched)
@@ -486,14 +508,45 @@ pub(super) async fn restore_comment(
     })
 }
 
+async fn require_moderating_anywhere(
+    db: &PgPool,
+    moderator: IdentityId,
+) -> Result<(), ModerateCommentError> {
+    if find_authority(db, moderator)
+        .await?
+        .holds_in_any_community(MODERATION_PERMISSION)
+    {
+        Ok(())
+    } else {
+        Err(RoleError::PermissionDenied.into())
+    }
+}
+
+async fn find_comment_community(
+    db: &PgPool,
+    id: CommentId,
+) -> Result<CommunityId, ModerateCommentError> {
+    repository::find_comment_community(db, id)
+        .await?
+        .map(CommunityId::from_uuid)
+        .ok_or(ModerateCommentError::NotFound)
+}
+
 async fn begin_moderation(
     db: &PgPool,
     moderator: IdentityId,
     id: CommentId,
 ) -> Result<(Transaction<'static, Postgres>, LockedCommentRow), ModerateCommentError> {
-    authorize(db, moderator, &MODERATION_PERMISSION).await?;
+    require_moderating_anywhere(db, moderator).await?;
+    let community = find_comment_community(db, id).await?;
     let mut transaction = db.begin().await?;
-    authorize_in_transaction(&mut transaction, moderator, &MODERATION_PERMISSION).await?;
+    authorize_in_community_in_transaction(
+        &mut transaction,
+        moderator,
+        MODERATION_PERMISSION,
+        community,
+    )
+    .await?;
     let comment = repository::lock_comment(&mut transaction, id)
         .await?
         .ok_or(ModerateCommentError::NotFound)?;

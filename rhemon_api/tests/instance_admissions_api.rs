@@ -16,7 +16,9 @@ use axum::{
         header::{CACHE_CONTROL, COOKIE, SET_COOKIE},
     },
 };
-use moderation::{ApiResponse, PASSWORD, Session, TestApp, document, licence, parse_id};
+use moderation::{
+    ApiResponse, PASSWORD, Session, TestApp, document, licence, make_platform_owner, parse_id,
+};
 use rhemon_api::{
     accounts::clean_up_registrations,
     instance::{
@@ -43,8 +45,19 @@ fn admission_path(identity: Uuid) -> String {
 
 async fn admitter(app: &TestApp, username: &str) -> Session {
     let session = app.sign_in(username).await;
-    app.hold(&session, &["accounts.admit"]).await;
+    app.grant_role(&session, "platform_admin").await;
     session
+}
+
+async fn owner(app: &TestApp, username: &str) -> Session {
+    let session = app.sign_in(username).await;
+    app.make_platform_owner(&session).await;
+    session
+}
+
+fn expect_target_rank(response: ApiResponse) {
+    let refused = response.expect_error(StatusCode::FORBIDDEN, "permission_denied");
+    assert_eq!(refused.body["error"]["details"]["reason"], "target_rank");
 }
 
 async fn admit(app: &TestApp, actor: &Session, identity: Uuid) -> ApiResponse {
@@ -155,23 +168,6 @@ async fn lock_role_changes(pool: &PgPool) -> Transaction<'static, Postgres> {
         .await
         .unwrap();
     transaction
-}
-
-async fn count_admitted_administrators(pool: &PgPool) -> i64 {
-    sqlx::query_scalar(
-        "SELECT count(*) FROM instance_admissions
-         JOIN role_assignments
-           ON role_assignments.identity_id = instance_admissions.identity_id
-         JOIN roles ON roles.id = role_assignments.role_id AND roles.name = 'Administrator'
-         WHERE NOT EXISTS (
-             SELECT 1 FROM account_restrictions
-             WHERE account_restrictions.identity_id = instance_admissions.identity_id
-               AND account_restrictions.ended_at IS NULL
-         )",
-    )
-    .fetch_one(pool)
-    .await
-    .unwrap()
 }
 
 async fn current_access(pool: &PgPool) -> String {
@@ -290,13 +286,9 @@ async fn reports_the_admission_in_every_access_mode(pool: PgPool) {
 async fn requires_the_permission_to_admit(pool: PgPool) {
     let app = TestApp::new(pool);
     let jane = app.sign_in("jane").await;
-    let other_permissions = [
-        "accounts.restrict",
-        "instance.configure",
-        "invitations.manage",
-        "roles.assign",
-    ];
-    app.hold(&jane, &other_permissions).await;
+    for role in ["platform_moderator", "community_admin"] {
+        app.grant_role(&jane, role).await;
+    }
     let (admitted, _) = insert_invited_user(&app.pool, "admitted", true).await;
     let waiting = insert_user(&app.pool, "waiting", true).await;
 
@@ -317,7 +309,7 @@ async fn requires_the_permission_to_admit(pool: PgPool) {
         .await
         .expect_error(StatusCode::FORBIDDEN, "permission_denied");
 
-    app.hold(&jane, &["accounts.admit"]).await;
+    app.grant_role(&jane, "platform_admin").await;
     for (method, identity) in [(Method::PUT, waiting), (Method::DELETE, admitted)] {
         let mut request = Request::builder()
             .method(method)
@@ -392,9 +384,7 @@ async fn admits_only_verified_accounts_of_people(pool: PgPool) {
 #[sqlx::test(migrations = "../migrations")]
 async fn keeps_admissions_and_restrictions_apart(pool: PgPool) {
     let app = TestApp::new(pool);
-    let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["accounts.admit", "accounts.restrict"])
-        .await;
+    let mona = admitter(&app, "mona").await;
     let jane = app.sign_in("jane").await;
     let restrictions = format!("/api/v1/identities/{}/restrictions", jane.id());
     let notice = json!({ "reason": "Repeated vandalism" });
@@ -449,6 +439,8 @@ async fn grants_no_permissions(pool: PgPool) {
         .expect(StatusCode::OK);
     assert_eq!(own.body["permissions"], json!([]));
     assert_eq!(own.body["roles"], json!([]));
+    assert_eq!(own.body["owner"], false);
+    assert_eq!(own.body["rank"], 0);
     app.read(ADMISSIONS, Some(&jane))
         .await
         .expect_error(StatusCode::FORBIDDEN, "permission_denied");
@@ -457,11 +449,16 @@ async fn grants_no_permissions(pool: PgPool) {
 #[sqlx::test(migrations = "../migrations")]
 async fn protects_own_and_more_privileged_admissions(pool: PgPool) {
     let app = TestApp::new(pool);
+    let olivia = owner(&app, "olivia").await;
     let mona = admitter(&app, "mona").await;
     let peer = admitter(&app, "peer").await;
-    let owner = insert_user(&app.pool, "owner", true).await;
-    grant_administrator(&app.pool, "owner").await.unwrap();
-    for account in [mona.id(), peer.id(), owner] {
+    let moderator = app.sign_in("milo").await;
+    app.grant_role(&moderator, "platform_moderator").await;
+    let jane = app.sign_in("jane").await;
+    admit_account_by_username(&app.pool, "olivia")
+        .await
+        .unwrap();
+    for account in [mona.id(), peer.id(), moderator.id(), jane.id()] {
         admit(&app, &mona, account)
             .await
             .expect(StatusCode::CREATED);
@@ -470,50 +467,102 @@ async fn protects_own_and_more_privileged_admissions(pool: PgPool) {
     withdraw(&app, &mona, mona.id())
         .await
         .expect_error(StatusCode::CONFLICT, "cannot_withdraw_own_admission");
-    withdraw(&app, &mona, owner)
+    withdraw(&app, &mona, olivia.id())
         .await
-        .expect_error(StatusCode::FORBIDDEN, "permission_denied");
-    restrict(&app.pool, owner).await;
-    withdraw(&app, &mona, owner)
-        .await
-        .expect_error(StatusCode::FORBIDDEN, "permission_denied");
-    assert!(is_admitted(&app.pool, mona.id()).await);
-    assert!(is_admitted(&app.pool, owner).await);
+        .expect_error(StatusCode::FORBIDDEN, "owner_protected");
+    expect_target_rank(withdraw(&app, &mona, peer.id()).await);
+    restrict(&app.pool, peer.id()).await;
+    expect_target_rank(withdraw(&app, &mona, peer.id()).await);
+    for account in [mona.id(), peer.id(), olivia.id()] {
+        assert!(is_admitted(&app.pool, account).await);
+    }
 
-    withdraw(&app, &mona, peer.id())
+    for account in [moderator.id(), jane.id()] {
+        withdraw(&app, &mona, account)
+            .await
+            .expect(StatusCode::NO_CONTENT);
+    }
+    withdraw(&app, &olivia, peer.id())
+        .await
+        .expect(StatusCode::NO_CONTENT);
+    withdraw(&app, &olivia, olivia.id())
+        .await
+        .expect_error(StatusCode::CONFLICT, "cannot_withdraw_own_admission");
+    assert!(is_admitted(&app.pool, olivia.id()).await);
+    assert!(!is_admitted(&app.pool, peer.id()).await);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn admission_changes_need_a_platform_owner(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let alice = administrator(&app, "alice").await;
+    let member = app.sign_in("member").await;
+    let jane = insert_user(&app.pool, "jane", true).await;
+    let (invited, _) = insert_invited_user(&app.pool, "invited", true).await;
+
+    admit(&app, &member, jane)
+        .await
+        .expect_error(StatusCode::FORBIDDEN, "permission_denied");
+    admit(&app, &alice, jane)
+        .await
+        .expect_error(StatusCode::CONFLICT, "platform_owner_missing");
+    withdraw(&app, &alice, invited)
+        .await
+        .expect_error(StatusCode::CONFLICT, "platform_owner_missing");
+    app.read(&admission_path(invited), Some(&alice))
+        .await
+        .expect(StatusCode::OK);
+    assert!(is_admitted(&app.pool, invited).await);
+    assert!(!is_admitted(&app.pool, jane).await);
+    assert!(app.audit_entries(jane).await.is_empty());
+
+    assert!(admit_account_by_username(&app.pool, "jane").await.unwrap());
+    withdraw_admission_by_username(&app.pool, "jane")
+        .await
+        .unwrap();
+
+    app.ensure_platform_owner().await;
+    admit(&app, &alice, jane).await.expect(StatusCode::CREATED);
+    withdraw(&app, &alice, invited)
         .await
         .expect(StatusCode::NO_CONTENT);
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn keeps_an_admitted_administrator_on_a_private_instance(pool: PgPool) {
+async fn the_admission_of_the_owner_is_never_withdrawn(pool: PgPool) {
     let first = insert_user(&pool, "first", true).await;
     let second = insert_user(&pool, "second", true).await;
-    for username in ["first", "second"] {
-        grant_administrator(&pool, username).await.unwrap();
+    make_platform_owner(&pool, first).await;
+
+    for access in ["public", "private"] {
+        set_access(&pool, access).await;
+        admit_account_by_username(&pool, "first").await.unwrap();
+        let refused = withdraw_admission_by_username(&pool, "first").await;
+        assert!(
+            matches!(&refused, Err(error) if error.protects_owner()),
+            "{access}: {refused:?}"
+        );
+        assert!(is_admitted(&pool, first).await, "{access}");
     }
-    admit_account_by_username(&pool, "first").await.unwrap();
-    withdraw_admission_by_username(&pool, "first")
-        .await
-        .unwrap();
-
-    admit_account_by_username(&pool, "first").await.unwrap();
-    set_access(&pool, "private").await;
-    let refused = withdraw_admission_by_username(&pool, "first").await;
-    assert!(
-        matches!(&refused, Err(AdmissionError::Authority(error))
-            if error.to_string().contains("no unrestricted account")),
-        "{refused:?}"
-    );
-    assert!(refused.unwrap_err().leaves_no_administrator());
+    let removal = sqlx::query("DELETE FROM instance_admissions WHERE identity_id = $1").bind(first);
+    let transfer =
+        sqlx::query("UPDATE instance_admissions SET identity_id = $2 WHERE identity_id = $1")
+            .bind(first)
+            .bind(second);
+    for statement in [removal, transfer] {
+        let refused = statement.execute(&pool).await.unwrap_err();
+        let refused = refused.as_database_error().unwrap();
+        assert_eq!(refused.code().as_deref(), Some("23001"));
+        assert!(refused.message().contains("cannot be withdrawn"));
+    }
     assert!(is_admitted(&pool, first).await);
+    assert!(!is_admitted(&pool, second).await);
 
-    admit_account_by_username(&pool, "second").await.unwrap();
+    make_platform_owner(&pool, second).await;
     withdraw_admission_by_username(&pool, "first")
         .await
         .unwrap();
     assert!(!is_admitted(&pool, first).await);
-    assert!(is_admitted(&pool, second).await);
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -553,47 +602,48 @@ async fn refuses_changes_once_the_admission_of_the_actor_is_withdrawn(pool: PgPo
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn mutual_withdrawals_keep_an_admitted_administrator(pool: PgPool) {
+async fn only_the_owner_withdraws_administrators_on_a_private_instance(pool: PgPool) {
     let app = TestApp::new(pool);
+    let olivia = owner(&app, "olivia").await;
     let alice = administrator(&app, "alice").await;
     let bob = administrator(&app, "bob").await;
+    let moderator = app.sign_in("milo").await;
+    app.grant_role(&moderator, "platform_moderator").await;
+    for username in ["olivia", "alice", "bob", "milo"] {
+        admit_account_by_username(&app.pool, username)
+            .await
+            .unwrap();
+    }
     set_access(&app.pool, "private").await;
 
-    for round in 0..RACE_ROUNDS {
-        for username in ["alice", "bob"] {
-            admit_account_by_username(&app.pool, username)
-                .await
-                .unwrap();
-        }
-        let withdrawals = [(&alice, &bob), (&bob, &alice)].map(|(actor, target)| {
-            let (app, actor, target) = (app.clone(), actor.clone(), target.id());
-            tokio::spawn(async move { withdraw(&app, &actor, target).await })
-        });
-        let mut responses = Vec::new();
-        for withdrawal in withdrawals {
-            responses.push(withdrawal.await.unwrap());
-        }
-
-        let (withdrawn, refused): (Vec<_>, Vec<_>) = responses
-            .into_iter()
-            .partition(|response| response.status == StatusCode::NO_CONTENT);
-        assert_eq!(withdrawn.len(), 1, "round {round}");
-        for response in refused {
-            response.expect_error(StatusCode::FORBIDDEN, "instance_access_required");
-        }
-        assert_eq!(count_admitted_administrators(&app.pool).await, 1);
-        assert_ne!(
-            is_admitted(&app.pool, alice.id()).await,
-            is_admitted(&app.pool, bob.id()).await
-        );
+    let withdrawals = [(&alice, &bob), (&bob, &alice)].map(|(actor, target)| {
+        let (app, actor, target) = (app.clone(), actor.clone(), target.id());
+        tokio::spawn(async move { withdraw(&app, &actor, target).await })
+    });
+    for withdrawal in withdrawals {
+        expect_target_rank(withdrawal.await.unwrap());
     }
+    assert!(is_admitted(&app.pool, alice.id()).await);
+    assert!(is_admitted(&app.pool, bob.id()).await);
+
+    withdraw(&app, &alice, moderator.id())
+        .await
+        .expect(StatusCode::NO_CONTENT);
+    withdraw(&app, &olivia, bob.id())
+        .await
+        .expect(StatusCode::NO_CONTENT);
+    assert!(is_admitted(&app.pool, alice.id()).await);
+    assert!(!is_admitted(&app.pool, bob.id()).await);
+    app.read("/api/v1/articles", Some(&bob))
+        .await
+        .expect_error(StatusCode::FORBIDDEN, "instance_access_required");
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn closing_while_withdrawing_the_last_admitted_administrator_keeps_one(pool: PgPool) {
+async fn closing_while_withdrawing_keeps_the_owner_admitted(pool: PgPool) {
     let app = TestApp::new(pool);
+    let olivia = owner(&app, "olivia").await;
     let alice = administrator(&app, "alice").await;
-    let bob = administrator(&app, "bob").await;
     let close = json!({ "access": "private" });
 
     for round in 0..RACE_ROUNDS {
@@ -604,20 +654,19 @@ async fn closing_while_withdrawing_the_last_admitted_administrator_keeps_one(poo
             async move { app.write(Method::PATCH, SETTINGS, &alice, close).await }
         });
         let withdrawal = tokio::spawn({
-            let (app, bob, alice) = (app.clone(), bob.clone(), alice.id());
-            async move { withdraw(&app, &bob, alice).await }
+            let (app, olivia, alice) = (app.clone(), olivia.clone(), alice.id());
+            async move { withdraw(&app, &olivia, alice).await }
         });
         let (closing, withdrawal) = (closing.await.unwrap(), withdrawal.await.unwrap());
 
+        withdrawal.expect(StatusCode::NO_CONTENT);
+        assert!(!is_admitted(&app.pool, alice.id()).await, "round {round}");
         if closing.status == StatusCode::OK {
-            withdrawal.expect_error(StatusCode::FORBIDDEN, "instance_access_required");
-            assert_eq!(current_access(&app.pool).await, "private");
-            assert!(is_admitted(&app.pool, alice.id()).await);
+            assert_eq!(current_access(&app.pool).await, "private", "round {round}");
+            assert!(is_admitted(&app.pool, olivia.id()).await, "round {round}");
         } else {
             closing.expect_error(StatusCode::CONFLICT, "own_admission_missing");
-            withdrawal.expect(StatusCode::NO_CONTENT);
             assert_eq!(current_access(&app.pool).await, "public", "round {round}");
-            assert!(!is_admitted(&app.pool, alice.id()).await);
         }
     }
 
@@ -627,25 +676,21 @@ async fn closing_while_withdrawing_the_last_admitted_administrator_keeps_one(poo
     };
     for round in 0..RACE_ROUNDS {
         set_access(&app.pool, "public").await;
-        admit_account_by_username(&app.pool, "alice").await.unwrap();
+        let username = format!("owner_{round}");
+        let next_owner = insert_user(&app.pool, &username, true).await;
+        make_platform_owner(&app.pool, next_owner).await;
 
         let (closing, withdrawal) = tokio::join!(
             change_settings(&app.pool, None, close),
-            withdraw_admission_by_username(&app.pool, "alice"),
+            withdraw_admission_by_username(&app.pool, &username),
         );
 
-        match (closing, withdrawal) {
-            (Ok(settings), Err(refused)) => {
-                assert_eq!(settings.access, InstanceAccess::Private);
-                assert!(refused.leaves_no_administrator(), "{refused}");
-                assert_eq!(count_admitted_administrators(&app.pool).await, 1);
-            }
-            (Err(refused), Ok(())) => {
-                assert!(refused.leaves_no_administrator(), "{refused}");
-                assert_eq!(current_access(&app.pool).await, "public", "round {round}");
-            }
-            outcome => panic!("unexpected outcome {outcome:?}"),
-        }
+        assert_eq!(closing.unwrap().access, InstanceAccess::Private);
+        assert!(
+            matches!(&withdrawal, Err(error) if error.protects_owner()),
+            "round {round}: {withdrawal:?}"
+        );
+        assert!(is_admitted(&app.pool, next_owner).await, "round {round}");
     }
 }
 
@@ -661,7 +706,7 @@ fn usernames(page: &ApiResponse) -> Vec<&str> {
 #[sqlx::test(migrations = "../migrations")]
 async fn lists_admissions_with_filters_and_pages(pool: PgPool) {
     let app = TestApp::new(pool);
-    let mona = admitter(&app, "mona").await;
+    let mona = owner(&app, "mona").await;
     let (_, invitation) = insert_invited_user(&app.pool, "ann_invited", true).await;
     for username in ["ann.1", "ann.2", "ann.3"] {
         insert_user(&app.pool, username, true).await;
@@ -909,7 +954,7 @@ async fn admits_every_verified_account_from_the_command_line(pool: PgPool) {
 #[sqlx::test(migrations = "../migrations")]
 async fn lists_verified_accounts_that_wait_for_admission(pool: PgPool) {
     let app = TestApp::new(pool);
-    let ada = admitter(&app, "ada").await;
+    let ada = owner(&app, "ada").await;
     insert_user(&app.pool, "pending", false).await;
     insert_invited_user(&app.pool, "invited", true).await;
     insert_identity(&app.pool, "bot", "helperbot").await;
@@ -945,7 +990,7 @@ async fn lists_verified_accounts_that_wait_for_admission(pool: PgPool) {
     assert_eq!(first["display_name"], "waiting");
     assert!(first["registered_at"].is_string());
     assert!(first["verified_at"].is_string());
-    assert_eq!(first["restricted"], Value::Null);
+    assert_eq!(first["restricted"], false);
     assert!(first.get("email").is_none());
 
     let page = app
@@ -975,9 +1020,7 @@ async fn lists_verified_accounts_that_wait_for_admission(pool: PgPool) {
     }
 
     restrict(&app.pool, waiting).await;
-    let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["accounts.admit", "accounts.restrict"])
-        .await;
+    let mona = admitter(&app, "mona").await;
     let restricted = app
         .read(
             &format!("{ADMISSIONS}/pending?username=waiting"),
@@ -1009,7 +1052,7 @@ async fn lists_verified_accounts_that_wait_for_admission(pool: PgPool) {
 #[sqlx::test(migrations = "../migrations")]
 async fn summarizes_admitted_and_waiting_accounts(pool: PgPool) {
     let app = TestApp::new(pool);
-    let ada = admitter(&app, "ada").await;
+    let ada = owner(&app, "ada").await;
     insert_user(&app.pool, "pending", false).await;
     insert_invited_user(&app.pool, "unconfirmed", false).await;
     insert_invited_user(&app.pool, "invited", true).await;

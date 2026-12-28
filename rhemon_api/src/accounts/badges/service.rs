@@ -11,7 +11,8 @@ use super::{
 };
 use crate::{
     accounts::{
-        AccountRestricted, ContributionError, IdentityId, IdentityKind, require_unrestricted,
+        AccountRestricted, ContributionError, ContributionRefused, IdentityId, IdentityKind,
+        require_unrestricted,
     },
     database::violated_unique_constraint,
 };
@@ -63,6 +64,8 @@ pub enum FeatureBadgesError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
@@ -70,6 +73,7 @@ impl From<ContributionError> for FeatureBadgesError {
     fn from(error: ContributionError) -> Self {
         match error {
             ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Refused(refused) => refused.into(),
             ContributionError::Database(error) => Self::Database(error),
         }
     }

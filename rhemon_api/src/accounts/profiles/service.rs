@@ -10,7 +10,8 @@ use super::{
 };
 use crate::{
     accounts::{
-        AccountRestricted, ContributionError, IdentityId, IdentityKind, Username,
+        AccountRestricted, ContributionError, ContributionRefused, IdentityId, IdentityKind,
+        Username,
         badges::{PublicBadge, list_held_badges},
         bots::find_public_bot,
         require_unrestricted,
@@ -44,6 +45,8 @@ pub(super) enum UpdateProfileError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
@@ -62,6 +65,7 @@ impl From<ContributionError> for UpdateProfileError {
     fn from(error: ContributionError) -> Self {
         match error {
             ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Refused(refused) => refused.into(),
             ContributionError::Database(error) => Self::Database(error),
         }
     }

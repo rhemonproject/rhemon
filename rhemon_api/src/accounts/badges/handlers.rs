@@ -79,6 +79,7 @@ async fn update_featured_badges(
                 ApiError::unauthenticated("unauthenticated", "a valid session is required")
             }
             FeatureBadgesError::AccountRestricted(restricted) => restricted.into(),
+            FeatureBadgesError::ContributionRefused(refused) => refused.into(),
             FeatureBadgesError::Database(error) => ApiError::internal(error),
         })?;
     tracing::info!(identity_id = %session.user_id.as_uuid(), "featured badges updated");

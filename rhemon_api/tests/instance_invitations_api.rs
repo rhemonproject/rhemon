@@ -28,7 +28,6 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 const INVITATIONS: &str = "/api/v1/instance/invitations";
-const PERMISSION: &str = "invitations.manage";
 const APP_URL: &str = "https://rhemon.example";
 const FAR_FUTURE: &str = "2199-01-31T12:00:00Z";
 const ADDRESS: &str = "Invited.Reader@Example.com";
@@ -57,7 +56,7 @@ fn id_of(response: &ApiResponse) -> Uuid {
 
 async fn manager(app: &TestApp, username: &str) -> Session {
     let session = app.sign_in(username).await;
-    app.hold(&session, &[PERMISSION]).await;
+    app.grant_role(&session, "platform_admin").await;
     session
 }
 
@@ -242,11 +241,7 @@ async fn only_the_permission_grants_access(pool: PgPool) {
     let mona = manager(&app, "mona").await;
     let jane = app.sign_in("jane").await;
     let rita = app.sign_in("rita").await;
-    app.hold(
-        &rita,
-        &["accounts.admit", "instance.configure", "roles.manage"],
-    )
-    .await;
+    app.grant_role(&rita, "platform_moderator").await;
     let id = invite(&app, &mona).await;
     let reads = [INVITATIONS.to_owned(), invitation_path(id)];
     let writes = [

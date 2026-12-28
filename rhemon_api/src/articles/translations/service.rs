@@ -10,11 +10,11 @@ use super::{
     repository::{self, GroupedArticleRow, TranslationRow},
 };
 use crate::{
-    accounts::{AccountRestricted, ContributionError, IdentityId},
+    accounts::{AccountRestricted, ContributionError, ContributionRefused, IdentityId},
     articles::{
         ArticleId, ArticleLookup, ArticleProtected, EditArticleError, FindArticleError, RevisionId,
         TextKind,
-        limits::lock_contributor,
+        limits::{CHANGING_PUBLISHED, lock_contributor},
         protections::{require_editable, require_translations_editable},
         repository::find_article_head,
     },
@@ -82,6 +82,8 @@ pub enum LinkTranslationError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
+    #[error(transparent)]
     ArticleProtected(#[from] ArticleProtected),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
@@ -100,6 +102,7 @@ impl From<ContributionError> for LinkTranslationError {
     fn from(error: ContributionError) -> Self {
         match error {
             ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Refused(refused) => refused.into(),
             ContributionError::Database(error) => Self::Database(error),
         }
     }
@@ -115,6 +118,8 @@ pub enum UnlinkTranslationError {
     LimitExceeded(TranslationLinkLimitExceeded),
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
     #[error(transparent)]
     ArticleProtected(#[from] ArticleProtected),
     #[error(transparent)]
@@ -134,6 +139,7 @@ impl From<ContributionError> for UnlinkTranslationError {
     fn from(error: ContributionError) -> Self {
         match error {
             ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Refused(refused) => refused.into(),
             ContributionError::Database(error) => Self::Database(error),
         }
     }
@@ -196,7 +202,7 @@ pub async fn link_article_translation(
     actor: IdentityId,
 ) -> Result<(), LinkTranslationError> {
     let mut transaction = db.begin().await?;
-    lock_contributor(&mut transaction, actor).await?;
+    lock_contributor(&mut transaction, actor, CHANGING_PUBLISHED).await?;
     let article = find_article_head(&mut transaction, article)
         .await?
         .ok_or(LinkTranslationError::NotFound)?
@@ -336,7 +342,7 @@ pub async fn unlink_article_translation(
     actor: IdentityId,
 ) -> Result<(), UnlinkTranslationError> {
     let mut transaction = db.begin().await?;
-    lock_contributor(&mut transaction, actor).await?;
+    lock_contributor(&mut transaction, actor, CHANGING_PUBLISHED).await?;
     let article = find_article_head(&mut transaction, article)
         .await?
         .ok_or(UnlinkTranslationError::NotFound)?

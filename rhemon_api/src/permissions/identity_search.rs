@@ -10,10 +10,12 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::{
-    catalog::Permission,
-    models::FoundIdentity,
+    authority::Authority,
+    catalog::{CommunityPermission, PlatformPermission},
+    models::{FoundIdentity, RoleReference},
     repository,
-    service::{self, RoleError},
+    roles::{CENTRAL_COMMUNITY, Rank, SystemRole},
+    service::{RoleError, describe_manageable_roles, find_authority},
 };
 use crate::{
     accounts::{CurrentSession, private_json},
@@ -22,15 +24,16 @@ use crate::{
     state::AppState,
 };
 
-const SEARCH_PERMISSIONS: [Permission; 4] = [
-    Permission::AccountsAdmit,
-    Permission::AccountsRestrict,
-    Permission::ReportsManage,
-    Permission::RolesAssign,
+const HOLDER_SEARCH_PERMISSIONS: [PlatformPermission; 2] = [
+    PlatformPermission::PlatformModerationResolve,
+    PlatformPermission::PlatformRolesView,
 ];
-const HOLDER_SEARCH_PERMISSIONS: [Permission; 2] =
-    [Permission::ReportsManage, Permission::RolesAssign];
-const ASSIGNABLE_PERMISSION: Permission = Permission::ReportsManage;
+const ASSIGNABLE_PERMISSION: PlatformPermission = PlatformPermission::PlatformModerationResolve;
+const LEGACY_ASSIGNABLE_PERMISSION_KEY: &str = "reports.manage";
+const RESTRICTION_PERMISSIONS: [PlatformPermission; 2] = [
+    PlatformPermission::PlatformMembersSuspend,
+    PlatformPermission::PlatformModerationSuspend,
+];
 const MAX_QUERY_CHARACTERS: usize = 32;
 
 #[derive(Deserialize)]
@@ -52,8 +55,7 @@ pub(super) async fn show_matching_identities(
     CurrentSession(session): CurrentSession,
     query: Result<Query<IdentitySearchQuery>, QueryRejection>,
 ) -> Result<Response, ApiError> {
-    let permissions =
-        service::authorized_permissions(&state.db, session.user_id, &SEARCH_PERMISSIONS).await?;
+    let authority = authorize_member_view(&state, session.user_id).await?;
     let invalid_query = |message: &str| ApiError::invalid_request("invalid_query", message);
     let Query(query) = query.map_err(|_| invalid_query("the query parameters are malformed"))?;
     let page_size = PageSize::parse(query.limit.as_deref())
@@ -62,16 +64,12 @@ pub(super) async fn show_matching_identities(
         .permission
         .as_deref()
         .map(|key| {
-            Permission::parse(key)
-                .filter(|permission| *permission == ASSIGNABLE_PERMISSION)
-                .ok_or_else(|| invalid_query("permission must be reports.manage"))
+            (key == ASSIGNABLE_PERMISSION.key() || key == LEGACY_ASSIGNABLE_PERMISSION_KEY)
+                .then_some(ASSIGNABLE_PERMISSION)
+                .ok_or_else(|| invalid_query("permission must be platform.moderation.resolve"))
         })
         .transpose()?;
-    if holder_of.is_some()
-        && !HOLDER_SEARCH_PERMISSIONS
-            .iter()
-            .any(|permission| permissions.contains(*permission))
-    {
+    if holder_of.is_some() && !authority.holds_any_platform(&HOLDER_SEARCH_PERMISSIONS) {
         return Err(RoleError::PermissionDenied.into());
     }
     let requested_prefix = query
@@ -113,10 +111,11 @@ pub(super) async fn show_matching_identities(
                 })
                 .transpose()?
                 .unwrap_or_default();
+            let holder_roles = holder_of.map(roles_holding);
             let identities = repository::find_identities_by_prefix(
                 &state.db,
                 &prefix,
-                holder_of,
+                holder_roles.as_deref(),
                 i64::from(page_size.get()),
             )
             .await
@@ -124,7 +123,7 @@ pub(super) async fn show_matching_identities(
             (identities, None)
         }
     };
-    if !permissions.contains(Permission::AccountsRestrict) {
+    if !authority.holds_any_platform(&RESTRICTION_PERMISSIONS) {
         for identity in &mut identities {
             identity.restricted = None;
         }
@@ -135,23 +134,70 @@ pub(super) async fn show_matching_identities(
     }))
 }
 
+#[derive(Serialize)]
+struct IdentityDetails {
+    #[serde(flatten)]
+    identity: FoundIdentity,
+    owner: bool,
+    rank: Rank,
+    manageable: bool,
+    assignable_roles: Vec<RoleReference>,
+    revocable_roles: Vec<RoleReference>,
+}
+
 pub(super) async fn show_identity(
     State(state): State<AppState>,
     CurrentSession(session): CurrentSession,
     path: Result<Path<String>, PathRejection>,
 ) -> Result<Response, ApiError> {
-    let permissions =
-        service::authorized_permissions(&state.db, session.user_id, &SEARCH_PERMISSIONS).await?;
+    let authority = authorize_member_view(&state, session.user_id).await?;
     let Path(id) = path.map_err(|_| ApiError::NotFound)?;
     let id = uuid::Uuid::try_parse(&id).map_err(|_| ApiError::NotFound)?;
     let mut identity = repository::find_identity_overview(&state.db, id)
         .await
         .map_err(ApiError::internal)?
         .ok_or(ApiError::NotFound)?;
-    if !permissions.contains(Permission::AccountsRestrict) {
+    if !authority.holds_any_platform(&RESTRICTION_PERMISSIONS) {
         identity.restricted = None;
     }
-    Ok(private_json(identity))
+    let target = crate::accounts::IdentityId::from_uuid(identity.id);
+    let eligible = identity.kind == "user" && identity.verified;
+    let roles = describe_manageable_roles(&state.db, &authority, session.user_id, target, eligible)
+        .await
+        .map_err(ApiError::internal)?;
+    Ok(private_json(IdentityDetails {
+        identity,
+        owner: roles.owner,
+        rank: roles.rank,
+        manageable: roles.manageable,
+        assignable_roles: roles.assignable,
+        revocable_roles: roles.revocable,
+    }))
+}
+
+async fn authorize_member_view(
+    state: &AppState,
+    actor: crate::accounts::IdentityId,
+) -> Result<Authority, ApiError> {
+    let authority = find_authority(&state.db, actor)
+        .await
+        .map_err(ApiError::internal)?;
+    if authority.holds_platform(PlatformPermission::PlatformMembersView)
+        || authority
+            .holds_in_community(CommunityPermission::CommunityMembersView, CENTRAL_COMMUNITY)
+    {
+        Ok(authority)
+    } else {
+        Err(RoleError::PermissionDenied.into())
+    }
+}
+
+fn roles_holding(permission: PlatformPermission) -> Vec<&'static str> {
+    SystemRole::ALL
+        .into_iter()
+        .filter(|role| role.is_grantable() && role.platform_permissions().contains(&permission))
+        .map(SystemRole::key)
+        .collect()
 }
 
 fn truncate_to_page(

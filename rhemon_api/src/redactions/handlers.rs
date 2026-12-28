@@ -25,7 +25,7 @@ use crate::{
     accounts::{ContributorSession, CurrentSession},
     articles::reject_request_body,
     error::ApiError,
-    permissions::{Permission, authorize},
+    permissions::{PlatformPermission, authorize_platform},
     state::AppState,
 };
 
@@ -63,7 +63,7 @@ async fn execute_request(
     actor: crate::accounts::IdentityId,
     request: Request,
 ) -> Result<Response, ApiError> {
-    authorize(&state.db, actor, &[Permission::ContentRedact])
+    authorize_platform(&state.db, actor, &[PlatformPermission::ContentRedact])
         .await
         .map_err(RedactionError::from)?;
     let Json(raw) = Json::<RawRequest>::from_request(request, state)
@@ -83,7 +83,7 @@ async fn execute_request(
     }
     let media_ids: Vec<Uuid> = request.targets.media.iter().copied().collect();
     if !request.targets.media.is_empty() {
-        authorize(&state.db, actor, &[Permission::MediaRemove])
+        authorize_platform(&state.db, actor, &[PlatformPermission::ContentMediaManage])
             .await
             .map_err(RedactionError::from)?;
     }
@@ -258,10 +258,13 @@ async fn show_redactions(
     actor: crate::accounts::IdentityId,
     query: Result<Query<ListQuery>, QueryRejection>,
 ) -> Result<Response, ApiError> {
-    authorize(
+    authorize_platform(
         &state.db,
         actor,
-        &[Permission::ContentRedact, Permission::AuditLogRead],
+        &[
+            PlatformPermission::ContentRedact,
+            PlatformPermission::PlatformAuditView,
+        ],
     )
     .await
     .map_err(RedactionError::from)?;
@@ -428,7 +431,7 @@ async fn show_case_check(
     actor: crate::accounts::IdentityId,
     case_reference: String,
 ) -> Result<Response, ApiError> {
-    authorize(&state.db, actor, &[Permission::ContentRedact])
+    authorize_platform(&state.db, actor, &[PlatformPermission::ContentRedact])
         .await
         .map_err(RedactionError::from)?;
     if !is_redaction_case_reference(&case_reference) {

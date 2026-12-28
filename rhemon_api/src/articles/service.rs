@@ -24,7 +24,7 @@ use super::{
     translations::{join_source_group, lock_translation_source},
 };
 use crate::{
-    accounts::{AccountRestricted, BotPublicationError, IdentityId},
+    accounts::{AccountRestricted, BotPublicationError, ContributionRefused, IdentityId},
     content_language::{ContentLanguage, ContentLanguageFilter},
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     licences::{LicenceConsentError, LicenceReference, require_article_consent},
@@ -66,6 +66,8 @@ pub enum CreateArticleError {
     LicenceConsent(LicenceConsentError),
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
     #[error(transparent)]
     Bot(#[from] BotPublicationError),
     #[error(transparent)]
@@ -132,6 +134,7 @@ impl From<PublishingAllowanceError> for CreateArticleError {
         match error {
             PublishingAllowanceError::LimitExceeded(exceeded) => Self::LimitExceeded(exceeded),
             PublishingAllowanceError::AccountRestricted(restricted) => restricted.into(),
+            PublishingAllowanceError::ContributionRefused(refused) => refused.into(),
             PublishingAllowanceError::Database(error) => Self::Database(error),
         }
     }
@@ -172,6 +175,8 @@ pub enum PublishRevisionError {
     LicenceConsent(LicenceConsentError),
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
     #[error(transparent)]
     ArticleProtected(#[from] ArticleProtected),
     #[error(transparent)]
@@ -225,6 +230,7 @@ impl From<PublishingAllowanceError> for PublishRevisionError {
         match error {
             PublishingAllowanceError::LimitExceeded(exceeded) => Self::LimitExceeded(exceeded),
             PublishingAllowanceError::AccountRestricted(restricted) => restricted.into(),
+            PublishingAllowanceError::ContributionRefused(refused) => refused.into(),
             PublishingAllowanceError::Database(error) => Self::Database(error),
         }
     }

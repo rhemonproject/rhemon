@@ -39,6 +39,7 @@ impl From<PublishProfileDocumentError> for ApiError {
             PublishProfileDocumentError::Redaction(error) => error.into(),
             PublishProfileDocumentError::Media(error) => reject_media_reference(error),
             PublishProfileDocumentError::AccountRestricted(restricted) => restricted.into(),
+            PublishProfileDocumentError::ContributionRefused(refused) => refused.into(),
             PublishProfileDocumentError::LicenceConsent(error) => error.into(),
             error => Self::internal(error),
         }
@@ -53,6 +54,7 @@ impl From<ChangeProfileDocumentError> for ApiError {
             ChangeProfileDocumentError::Redaction(error) => error.into(),
             ChangeProfileDocumentError::Media(error) => reject_media_reference(error),
             ChangeProfileDocumentError::AccountRestricted(restricted) => restricted.into(),
+            ChangeProfileDocumentError::ContributionRefused(refused) => refused.into(),
             ChangeProfileDocumentError::Database(error) => Self::internal(error),
         }
     }

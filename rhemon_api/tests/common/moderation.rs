@@ -40,6 +40,8 @@ const VALIDITY: Duration = Duration::from_secs(3600);
 const WAIT_ATTEMPTS: u32 = 400;
 const WAIT_STEP: Duration = Duration::from_millis(25);
 
+pub const CENTRAL_COMMUNITY: &str = "636f6d6d-0000-4000-8000-000000000001";
+
 const ROOT: &str = "00000000-0000-7000-8000-000000000001";
 const HEADING: &str = "00000000-0000-7000-8000-000000000002";
 
@@ -268,30 +270,17 @@ impl TestApp {
         }
     }
 
-    pub async fn hold(&self, session: &Session, permissions: &[&str]) -> Uuid {
-        let role = Uuid::now_v7();
-        sqlx::query("INSERT INTO roles (id, name) VALUES ($1, $2)")
-            .bind(role)
-            .bind(format!("Role {}", role.simple()))
-            .execute(&self.pool)
-            .await
-            .unwrap();
-        sqlx::query(
-            "INSERT INTO role_permissions (role_id, permission)
-             SELECT $1, unnest($2::text[])",
-        )
-        .bind(role)
-        .bind(permissions)
-        .execute(&self.pool)
-        .await
-        .unwrap();
-        sqlx::query("INSERT INTO role_assignments (identity_id, role_id) VALUES ($1, $2)")
-            .bind(session.user_id)
-            .bind(role)
-            .execute(&self.pool)
-            .await
-            .unwrap();
-        role
+    pub async fn grant_role(&self, session: &Session, role: &str) {
+        self.ensure_platform_owner().await;
+        grant_system_role(&self.pool, session.user_id.as_uuid(), role).await;
+    }
+
+    pub async fn ensure_platform_owner(&self) -> Uuid {
+        ensure_platform_owner(&self.pool).await
+    }
+
+    pub async fn make_platform_owner(&self, session: &Session) {
+        make_platform_owner(&self.pool, session.user_id.as_uuid()).await;
     }
 
     pub async fn create_article(&self, session: &Session, language: &str) -> Uuid {
@@ -484,6 +473,56 @@ fn revision_body(base: Uuid) -> Value {
         "document": document("article", "Second"),
         "licence": licence()
     })
+}
+
+pub async fn grant_system_role(pool: &PgPool, identity: Uuid, role: &str) {
+    let community = matches!(role, "community_admin" | "community_moderator")
+        .then(|| Uuid::parse_str(CENTRAL_COMMUNITY).unwrap());
+    sqlx::query(
+        "INSERT INTO role_grants (identity_id, role, community_id) VALUES ($1, $2, $3)
+         ON CONFLICT ON CONSTRAINT role_grants_key DO NOTHING",
+    )
+    .bind(identity)
+    .bind(role)
+    .bind(community)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+pub async fn ensure_platform_owner(pool: &PgPool) -> Uuid {
+    let current: Option<Uuid> = sqlx::query_scalar("SELECT identity_id FROM platform_ownership")
+        .fetch_optional(pool)
+        .await
+        .unwrap();
+    if let Some(owner) = current {
+        return owner;
+    }
+    let owner = Uuid::now_v7();
+    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'user', $2)")
+        .bind(owner)
+        .bind(format!("owner{}", owner.simple()))
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO users (id) VALUES ($1)")
+        .bind(owner)
+        .execute(pool)
+        .await
+        .unwrap();
+    make_platform_owner(pool, owner).await;
+    owner
+}
+
+pub async fn make_platform_owner(pool: &PgPool, identity: Uuid) {
+    sqlx::query(
+        "INSERT INTO platform_ownership (identity_id) VALUES ($1)
+         ON CONFLICT (singleton) DO UPDATE SET identity_id = EXCLUDED.identity_id",
+    )
+    .bind(identity)
+    .execute(pool)
+    .await
+    .unwrap();
 }
 
 pub fn parse_id(value: &Value) -> Uuid {

@@ -43,7 +43,10 @@ macro_rules! select_restrictions {
                     account_restrictions.ended_by, enders.username AS ended_by_username,
                     account_restrictions.end_note, ",
             restriction_is_active!(),
-            " AS active
+            " AS active,
+                    EXTRACT(EPOCH FROM account_restrictions.expires_at
+                                       - account_restrictions.created_at)::int8
+                        AS duration_seconds
              FROM account_restrictions
              JOIN identities AS targets ON targets.id = account_restrictions.identity_id
              LEFT JOIN identities AS creators ON creators.id = account_restrictions.created_by
@@ -70,6 +73,7 @@ struct RestrictionRow {
     ended_by_username: Option<String>,
     end_note: Option<String>,
     active: bool,
+    duration_seconds: Option<i64>,
 }
 
 impl From<RestrictionRow> for Restriction {
@@ -96,6 +100,8 @@ impl From<RestrictionRow> for Restriction {
             ended_by: ActorReference::from_columns(row.ended_by, row.ended_by_username),
             end_note: row.end_note,
             state,
+            liftable: false,
+            duration_seconds: row.duration_seconds,
         }
     }
 }
@@ -161,6 +167,18 @@ pub(super) async fn close_expired_restriction(
     .execute(connection)
     .await?;
     Ok(())
+}
+
+pub(super) async fn expires_within_days(
+    connection: &mut PgConnection,
+    expires_at: &str,
+    days: i64,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT $1::text::timestamptz <= now() + make_interval(days => $2::int)")
+        .bind(expires_at)
+        .bind(days)
+        .fetch_one(connection)
+        .await
 }
 
 pub(super) async fn insert_restriction(

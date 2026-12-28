@@ -12,7 +12,7 @@ use super::{
 use crate::{
     accounts::IdentityId,
     moderation::PageRequest,
-    permissions::{Permission, authorize, authorize_in_transaction},
+    permissions::{PlatformPermission, authorize_platform, authorize_platform_in_transaction},
 };
 
 pub(crate) struct BotPage {
@@ -27,7 +27,7 @@ pub(crate) async fn list_bots(
     page: PageRequest,
     current_rules: Option<&str>,
 ) -> Result<BotPage, BotError> {
-    authorize(pool, actor, &[Permission::BotsManage]).await?;
+    authorize_platform(pool, actor, &[PlatformPermission::PlatformBotsManage]).await?;
     let mut connection = pool.acquire().await?;
     let mut rows =
         repository::list_bots(&mut *connection, &filter, page.before, page.fetch_limit()).await?;
@@ -184,12 +184,17 @@ async fn begin_moderation(
     actor: IdentityId,
     bot: Uuid,
 ) -> Result<(Transaction<'static, Postgres>, LockedBot), BotError> {
-    authorize(pool, actor, &[Permission::BotsManage]).await?;
+    authorize_platform(pool, actor, &[PlatformPermission::PlatformBotsManage]).await?;
     let mut transaction = pool.begin().await?;
     let locked = repository::lock_bot(&mut transaction, bot)
         .await?
         .ok_or(BotError::NotFound)?;
-    authorize_in_transaction(&mut transaction, actor, &[Permission::BotsManage]).await?;
+    authorize_platform_in_transaction(
+        &mut transaction,
+        actor,
+        &[PlatformPermission::PlatformBotsManage],
+    )
+    .await?;
     Ok((transaction, locked))
 }
 

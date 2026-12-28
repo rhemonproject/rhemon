@@ -10,12 +10,14 @@ use super::{
     repository::{self, AddressChangeRow, NewAddressChange},
 };
 use crate::{
-    accounts::{AccountRestricted, ContributionError, IdentityId, IdentityKind},
+    accounts::{
+        AccountRestricted, ContributionError, ContributionRefused, IdentityId, IdentityKind,
+    },
     articles::{
         ArticleId, ArticleLookup, ArticleProtected, ArticleSlug, EditArticleError,
         FindArticleError, PageSize,
         languages::record_language_change,
-        limits::lock_contributor,
+        limits::{CHANGING_PUBLISHED, lock_contributor},
         protections::require_editable,
         repository::find_article_head,
         service::{fetch_limit, truncate_to_page},
@@ -134,6 +136,8 @@ pub enum ChangeArticleAddressError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
+    #[error(transparent)]
     ArticleProtected(#[from] ArticleProtected),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
@@ -152,6 +156,7 @@ impl From<ContributionError> for ChangeArticleAddressError {
     fn from(error: ContributionError) -> Self {
         match error {
             ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Refused(refused) => refused.into(),
             ContributionError::Database(error) => Self::Database(error),
         }
     }
@@ -208,7 +213,7 @@ async fn change_article_address(
     actor: IdentityId,
 ) -> Result<(), ChangeArticleAddressError> {
     let mut transaction = db.begin().await?;
-    lock_contributor(&mut transaction, actor).await?;
+    lock_contributor(&mut transaction, actor, CHANGING_PUBLISHED).await?;
     let article = repository::lock_article_address(&mut transaction, article)
         .await?
         .ok_or(ChangeArticleAddressError::NotFound)?;

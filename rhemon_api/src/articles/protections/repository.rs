@@ -126,20 +126,20 @@ pub(super) async fn find_active_protection(
     .await
 }
 
-pub(super) async fn find_protected_translation(
+pub(super) async fn find_protected_translations(
     executor: impl PgExecutor<'_>,
     translation_group: Uuid,
-) -> Result<Option<ArticleId>, sqlx::Error> {
+) -> Result<Vec<ArticleId>, sqlx::Error> {
     sqlx::query_scalar(concat!(
         "SELECT articles.id
          FROM articles
          JOIN article_protections ON article_protections.article_id = articles.id
          WHERE articles.translation_group_id = $1 AND ",
         protection_is_active!(),
-        " LIMIT 1"
+        " ORDER BY articles.id"
     ))
     .bind(translation_group)
-    .fetch_optional(executor)
+    .fetch_all(executor)
     .await
 }
 

@@ -1,28 +1,38 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use std::collections::HashMap;
+
 use serde_json::json;
 use sqlx::{PgConnection, PgExecutor, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::{
-    catalog::{Permission, PermissionSet},
-    models::{Role, RoleId, RoleName, RoleReference},
-    repository::{self, WriteRoleError},
+    authority::Authority,
+    catalog::{CommunityPermission, PlatformPermission},
+    models::{GrantHolderView, IdentityGrantView, RoleReference, RoleView},
+    repository,
+    roles::{CommunityId, RoleId, RoleScope, SystemRole},
 };
 use crate::{
     accounts::{IdentityId, find_identity, find_verified_user},
     audit::{AuditEvent, record_audit_event},
+    pagination::{PageSize, TimestampCursor},
 };
 
-pub(super) const MAX_ROLES: i64 = 200;
-const LISTED_ROLES_LIMIT: i64 = MAX_ROLES + 1;
-const ROLE_TARGET: &str = "role";
 const IDENTITY_TARGET: &str = "identity";
 
 #[derive(Debug, thiserror::Error)]
 pub enum RoleError {
     #[error("you do not have the permissions required for this action")]
     PermissionDenied,
+    #[error("the account holds an equal or higher role")]
+    TargetRank,
+    #[error("the platform owner cannot be changed this way")]
+    OwnerProtected,
+    #[error("no platform owner is set; run `rhemon_api set-platform-owner` first")]
+    PlatformOwnerMissing,
+    #[error("this role cannot be assigned or removed by you")]
+    RoleNotAssignable,
     #[error("the role does not exist")]
     RoleNotFound,
     #[error("the account or bot does not exist")]
@@ -31,153 +41,127 @@ pub enum RoleError {
     AssignmentNotFound,
     #[error("only verified accounts can hold roles")]
     IdentityNotEligible,
-    #[error("a role with this name already exists")]
-    NameTaken,
-    #[error("no more roles can be created")]
-    RoleLimitReached,
-    #[error(
-        "the change would leave no unrestricted account with access that holds every permission"
-    )]
-    LastAdministrator,
+    #[error("community roles need a community")]
+    ScopeRequired,
+    #[error("the community does not match the role or does not exist")]
+    InvalidScope,
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
-impl From<WriteRoleError> for RoleError {
-    fn from(error: WriteRoleError) -> Self {
-        match error {
-            WriteRoleError::NameTaken => Self::NameTaken,
-            WriteRoleError::Database(error) => Self::Database(error),
-        }
+pub(crate) async fn find_authority(
+    executor: impl PgExecutor<'_>,
+    identity_id: IdentityId,
+) -> Result<Authority, sqlx::Error> {
+    repository::find_authority(executor, identity_id).await
+}
+
+pub(crate) async fn find_authorities(
+    executor: impl PgExecutor<'_>,
+    identity_ids: &[Uuid],
+) -> Result<HashMap<Uuid, Authority>, sqlx::Error> {
+    repository::find_authorities(executor, identity_ids).await
+}
+
+pub(crate) fn may_manage_identity(
+    actor_id: IdentityId,
+    actor: &Authority,
+    target_id: IdentityId,
+    target: &Authority,
+) -> bool {
+    !target.is_owner() && actor_id != target_id && outranks(actor, target, None)
+}
+
+pub(crate) async fn authorize_platform(
+    executor: impl PgExecutor<'_>,
+    identity_id: IdentityId,
+    accepted: &[PlatformPermission],
+) -> Result<Authority, RoleError> {
+    let authority = repository::find_authority(executor, identity_id).await?;
+    require_platform(&authority, accepted)?;
+    Ok(authority)
+}
+
+pub(crate) async fn authorize_platform_in_transaction(
+    connection: &mut PgConnection,
+    identity_id: IdentityId,
+    accepted: &[PlatformPermission],
+) -> Result<Authority, RoleError> {
+    repository::share_role_changes_lock(connection).await?;
+    authorize_platform(&mut *connection, identity_id, accepted).await
+}
+
+pub(crate) async fn authorize_in_community(
+    executor: impl PgExecutor<'_>,
+    identity_id: IdentityId,
+    permission: CommunityPermission,
+    community: CommunityId,
+) -> Result<Authority, RoleError> {
+    let authority = repository::find_authority(executor, identity_id).await?;
+    if authority.holds_in_community(permission, community) {
+        Ok(authority)
+    } else {
+        Err(RoleError::PermissionDenied)
     }
 }
 
-pub(crate) struct AccountPermissions {
-    pub(crate) roles: Vec<RoleReference>,
-    pub(crate) permissions: PermissionSet,
-}
-
-pub(crate) async fn find_account_permissions(
-    pool: &PgPool,
-    identity_id: IdentityId,
-) -> Result<AccountPermissions, sqlx::Error> {
-    Ok(AccountPermissions {
-        roles: repository::find_identity_roles(pool, identity_id).await?,
-        permissions: repository::find_effective_permissions(pool, identity_id).await?,
-    })
-}
-
-pub(crate) async fn authorize(
-    pool: &PgPool,
-    identity_id: IdentityId,
-    accepted: &[Permission],
-) -> Result<(), RoleError> {
-    authorized_permissions(pool, identity_id, accepted)
-        .await
-        .map(drop)
-}
-
-pub(crate) async fn authorize_in_transaction(
+pub(crate) async fn authorize_in_community_in_transaction(
     connection: &mut PgConnection,
     identity_id: IdentityId,
-    accepted: &[Permission],
-) -> Result<(), RoleError> {
+    permission: CommunityPermission,
+    community: CommunityId,
+) -> Result<Authority, RoleError> {
     repository::share_role_changes_lock(connection).await?;
-    let permissions = repository::find_effective_permissions(&mut *connection, identity_id).await?;
-    require_any(&permissions, accepted)
+    authorize_in_community(&mut *connection, identity_id, permission, community).await
 }
 
-pub(crate) async fn holds_permission(
-    executor: impl PgExecutor<'_>,
-    identity_id: IdentityId,
-    permission: Permission,
-) -> Result<bool, sqlx::Error> {
-    let permissions = repository::find_effective_permissions(executor, identity_id).await?;
-    Ok(permissions.contains(permission))
-}
-
-pub(super) async fn authorized_permissions(
-    pool: &PgPool,
-    identity_id: IdentityId,
-    accepted: &[Permission],
-) -> Result<PermissionSet, RoleError> {
-    let permissions = repository::find_effective_permissions(pool, identity_id).await?;
-    require_any(&permissions, accepted)?;
-    Ok(permissions)
-}
-
-fn require_any(permissions: &PermissionSet, accepted: &[Permission]) -> Result<(), RoleError> {
-    if accepted
-        .iter()
-        .any(|permission| permissions.contains(*permission))
-    {
+fn require_platform(
+    authority: &Authority,
+    accepted: &[PlatformPermission],
+) -> Result<(), RoleError> {
+    if authority.holds_any_platform(accepted) {
         Ok(())
     } else {
         Err(RoleError::PermissionDenied)
     }
 }
 
-pub(crate) async fn list_roles(pool: &PgPool, actor: IdentityId) -> Result<Vec<Role>, RoleError> {
-    authorize(
-        pool,
-        actor,
-        &[Permission::RolesManage, Permission::RolesAssign],
-    )
-    .await?;
-    Ok(repository::list_roles(pool, LISTED_ROLES_LIMIT).await?)
-}
-
-pub(crate) async fn show_role(
-    pool: &PgPool,
-    actor: IdentityId,
-    id: RoleId,
-) -> Result<Role, RoleError> {
-    authorize(
-        pool,
-        actor,
-        &[Permission::RolesManage, Permission::RolesAssign],
-    )
-    .await?;
-    repository::find_role(pool, id)
-        .await?
-        .ok_or(RoleError::RoleNotFound)
-}
-
-pub(crate) async fn list_identity_roles(
-    pool: &PgPool,
-    actor: IdentityId,
-    identity: Uuid,
-) -> Result<Vec<RoleReference>, RoleError> {
-    authorize(pool, actor, &[Permission::RolesAssign]).await?;
-    let identity_id = find_identity(pool, identity)
-        .await?
-        .ok_or(RoleError::IdentityNotFound)?;
-    Ok(repository::find_identity_roles(pool, identity_id).await?)
-}
-
 pub(crate) struct AuthorityChange {
     transaction: Transaction<'static, Postgres>,
     actor: Option<IdentityId>,
-    permissions: PermissionSet,
+    authority: Authority,
 }
 
 impl AuthorityChange {
     pub(crate) async fn begin(
         pool: &PgPool,
         actor: IdentityId,
-        required: Permission,
+        accepted: &[PlatformPermission],
     ) -> Result<Self, RoleError> {
-        authorize(pool, actor, &[required]).await?;
+        Self::begin_when(pool, actor, |authority| {
+            authority.holds_any_platform(accepted)
+        })
+        .await
+    }
+
+    async fn begin_when(
+        pool: &PgPool,
+        actor: IdentityId,
+        allowed: impl Fn(&Authority) -> bool,
+    ) -> Result<Self, RoleError> {
+        if !allowed(&repository::find_authority(pool, actor).await?) {
+            return Err(RoleError::PermissionDenied);
+        }
         let mut transaction = pool.begin().await?;
         repository::lock_role_changes(&mut transaction).await?;
-        let permissions = repository::find_effective_permissions(&mut *transaction, actor).await?;
-        if !permissions.contains(required) {
+        let authority = repository::find_authority(&mut *transaction, actor).await?;
+        if !allowed(&authority) {
             return Err(RoleError::PermissionDenied);
         }
         Ok(Self {
             transaction,
             actor: Some(actor),
-            permissions,
+            authority,
         })
     }
 
@@ -187,7 +171,7 @@ impl AuthorityChange {
         Ok(Self {
             transaction,
             actor: None,
-            permissions: Permission::ALL.into_iter().collect(),
+            authority: Authority::default(),
         })
     }
 
@@ -195,59 +179,51 @@ impl AuthorityChange {
         &mut self.transaction
     }
 
-    fn require_all(&self, permissions: &PermissionSet) -> Result<(), RoleError> {
-        if self.permissions.includes(permissions) {
-            Ok(())
-        } else {
-            Err(RoleError::PermissionDenied)
-        }
+    pub(crate) fn actor_authority(&self) -> Option<&Authority> {
+        self.actor.map(|_| &self.authority)
     }
 
-    fn deny_if(exceeds: bool) -> Result<(), RoleError> {
-        if exceeds {
-            Err(RoleError::PermissionDenied)
-        } else {
-            Ok(())
-        }
+    pub(crate) async fn platform_owner(&mut self) -> Result<Option<IdentityId>, RoleError> {
+        Ok(repository::find_platform_owner(self.connection()).await?)
     }
 
-    async fn find_manageable_role(&mut self, id: RoleId) -> Result<Role, RoleError> {
-        let role = repository::find_role(self.connection(), id)
+    pub(crate) async fn require_platform_owner(&mut self) -> Result<IdentityId, RoleError> {
+        self.platform_owner()
             .await?
-            .ok_or(RoleError::RoleNotFound)?;
-        let keys = self.permissions.keys();
-        Self::deny_if(repository::role_exceeds(self.connection(), id, &keys).await?)?;
-        Ok(role)
-    }
-
-    async fn require_manageable_holders(&mut self, role_id: RoleId) -> Result<(), RoleError> {
-        let keys = self.permissions.keys();
-        Self::deny_if(repository::role_holders_exceed(self.connection(), role_id, &keys).await?)
+            .ok_or(RoleError::PlatformOwnerMissing)
     }
 
     pub(crate) async fn require_manageable_identity(
         &mut self,
-        identity_id: IdentityId,
+        target: IdentityId,
     ) -> Result<(), RoleError> {
-        if self.actor.is_none() {
-            return Ok(());
-        }
-        let keys = self.permissions.keys();
-        Self::deny_if(repository::identity_exceeds(self.connection(), identity_id, &keys).await?)
+        self.require_manageable(target, None).await
     }
 
-    pub(crate) async fn count_administrators(&mut self) -> Result<i64, RoleError> {
-        Ok(repository::count_effective_administrators(self.connection()).await?)
-    }
-
-    pub(crate) async fn ensure_administrator_remains(
+    async fn require_manageable(
         &mut self,
-        before: i64,
+        target: IdentityId,
+        community: Option<CommunityId>,
     ) -> Result<(), RoleError> {
-        if before > 0 && self.count_administrators().await? == 0 {
-            return Err(RoleError::LastAdministrator);
+        if self.platform_owner().await? == Some(target) {
+            tracing::warn!(
+                actor_id = ?self.actor,
+                "refused a change aimed at the platform owner"
+            );
+            return Err(RoleError::OwnerProtected);
         }
-        Ok(())
+        let Some(actor) = self.actor else {
+            return Ok(());
+        };
+        if actor == target {
+            return Err(RoleError::TargetRank);
+        }
+        let target_authority = repository::find_authority(self.connection(), target).await?;
+        if outranks(&self.authority, &target_authority, community) {
+            Ok(())
+        } else {
+            Err(RoleError::TargetRank)
+        }
     }
 
     pub(crate) async fn record(
@@ -279,139 +255,196 @@ impl AuthorityChange {
     }
 }
 
-pub(crate) async fn create_role(
+pub(crate) fn outranks(
+    actor: &Authority,
+    target: &Authority,
+    community: Option<CommunityId>,
+) -> bool {
+    match community {
+        Some(community) => actor.community_rank(community) > target.community_rank(community),
+        None => actor.platform_rank() > target.platform_rank(),
+    }
+}
+
+pub(crate) fn may_assign(
+    actor: &Authority,
+    role: SystemRole,
+    community: Option<CommunityId>,
+) -> bool {
+    match role {
+        SystemRole::PlatformAdmin => actor.holds_platform(PlatformPermission::PlatformStaffManage),
+        SystemRole::PlatformModerator | SystemRole::CommunityAdmin => {
+            actor.holds_platform(PlatformPermission::PlatformRolesAssign)
+        }
+        SystemRole::CommunityModerator => {
+            actor.holds_platform(PlatformPermission::PlatformRolesAssign)
+                || community.is_some_and(|community| {
+                    actor.holds_in_community(CommunityPermission::CommunityRolesAssign, community)
+                })
+        }
+        SystemRole::PlatformOwner | SystemRole::Member => false,
+    }
+}
+
+pub(crate) fn may_revoke(
+    actor: &Authority,
+    role: SystemRole,
+    community: Option<CommunityId>,
+) -> bool {
+    match role {
+        SystemRole::PlatformAdmin => actor.holds_platform(PlatformPermission::PlatformStaffManage),
+        SystemRole::PlatformModerator | SystemRole::CommunityAdmin => {
+            actor.holds_platform(PlatformPermission::PlatformRolesRevoke)
+        }
+        SystemRole::CommunityModerator => {
+            actor.holds_platform(PlatformPermission::PlatformRolesRevoke)
+                || community.is_some_and(|community| {
+                    actor.holds_in_community(CommunityPermission::CommunityRolesAssign, community)
+                })
+        }
+        SystemRole::PlatformOwner | SystemRole::Member => false,
+    }
+}
+
+fn may_view_roles(authority: &Authority) -> bool {
+    authority.holds_platform(PlatformPermission::PlatformRolesView)
+        || authority.holds_in_any_community(CommunityPermission::CommunityRolesAssign)
+}
+
+pub(crate) fn scope_of(
+    role: SystemRole,
+    community: Option<CommunityId>,
+) -> Result<Option<CommunityId>, RoleError> {
+    match (role.scope(), community) {
+        (RoleScope::Platform, None) => Ok(None),
+        (RoleScope::Platform, Some(_)) => Err(RoleError::InvalidScope),
+        (RoleScope::Community, None) => Err(RoleError::ScopeRequired),
+        (RoleScope::Community, Some(community)) => Ok(Some(community)),
+    }
+}
+
+pub(crate) async fn list_roles(
     pool: &PgPool,
     actor: IdentityId,
-    name: RoleName,
-    permissions: PermissionSet,
-) -> Result<Role, RoleError> {
-    let mut change = AuthorityChange::begin(pool, actor, Permission::RolesManage).await?;
-    change.require_all(&permissions)?;
-    if repository::count_roles(change.connection()).await? >= MAX_ROLES {
-        return Err(RoleError::RoleLimitReached);
+) -> Result<Vec<RoleView>, RoleError> {
+    let authority = repository::find_authority(pool, actor).await?;
+    if !may_view_roles(&authority) {
+        return Err(RoleError::PermissionDenied);
     }
+    let counts = repository::count_role_holders(pool).await?;
+    Ok(SystemRole::ALL
+        .into_iter()
+        .map(|role| RoleView::new(role, holder_count(role, &counts)))
+        .collect())
+}
 
-    let id = RoleId::generate();
-    repository::insert_role(change.connection(), id, &name).await?;
-    for permission in permissions.iter() {
-        repository::insert_role_permission(change.connection(), id, permission).await?;
+pub(crate) async fn show_role(
+    pool: &PgPool,
+    actor: IdentityId,
+    id: RoleId,
+) -> Result<RoleView, RoleError> {
+    let authority = repository::find_authority(pool, actor).await?;
+    if !may_view_roles(&authority) {
+        return Err(RoleError::PermissionDenied);
     }
-    change
-        .record(
-            "role.created",
-            ROLE_TARGET,
-            id.as_uuid(),
-            json!({ "name": name.as_str(), "permissions": permissions }),
-        )
-        .await?;
-    let role = repository::find_role(change.connection(), id)
+    let role = SystemRole::from_id(id).ok_or(RoleError::RoleNotFound)?;
+    let counts = repository::count_role_holders(pool).await?;
+    Ok(RoleView::new(role, holder_count(role, &counts)))
+}
+
+fn holder_count(role: SystemRole, counts: &[(String, i64)]) -> Option<i64> {
+    if role == SystemRole::Member {
+        return None;
+    }
+    Some(
+        counts
+            .iter()
+            .filter(|(key, _)| key == role.key())
+            .map(|(_, count)| count)
+            .sum(),
+    )
+}
+
+pub(crate) async fn list_identity_roles(
+    pool: &PgPool,
+    actor: IdentityId,
+    identity: Uuid,
+) -> Result<Vec<IdentityGrantView>, RoleError> {
+    let authority = repository::find_authority(pool, actor).await?;
+    if !may_view_roles(&authority) {
+        return Err(RoleError::PermissionDenied);
+    }
+    let identity_id = find_identity(pool, identity)
         .await?
-        .ok_or(RoleError::RoleNotFound)?;
-    change.commit().await?;
-    Ok(role)
-}
-
-pub(crate) async fn rename_role(
-    pool: &PgPool,
-    actor: IdentityId,
-    id: RoleId,
-    name: RoleName,
-) -> Result<Role, RoleError> {
-    let mut change = AuthorityChange::begin(pool, actor, Permission::RolesManage).await?;
-    let role = change.find_manageable_role(id).await?;
-    if role.name == name.as_str() {
-        return Ok(role);
-    }
-
-    repository::rename_role(change.connection(), id, &name).await?;
-    change
-        .record(
-            "role.renamed",
-            ROLE_TARGET,
-            id.as_uuid(),
-            json!({ "previous_name": role.name, "name": name.as_str() }),
-        )
-        .await?;
-    let role = repository::find_role(change.connection(), id)
+        .ok_or(RoleError::IdentityNotFound)?;
+    Ok(repository::list_identity_grants(pool, identity_id)
         .await?
-        .ok_or(RoleError::RoleNotFound)?;
-    change.commit().await?;
-    Ok(role)
+        .into_iter()
+        .map(IdentityGrantView::from)
+        .collect())
 }
 
-pub(crate) async fn delete_role(
-    pool: &PgPool,
-    actor: IdentityId,
-    id: RoleId,
-) -> Result<(), RoleError> {
-    let mut change = AuthorityChange::begin(pool, actor, Permission::RolesManage).await?;
-    let role = change.find_manageable_role(id).await?;
-    change.require_manageable_holders(id).await?;
-    let holders = repository::find_role_holders(change.connection(), id).await?;
-    let administrators = change.count_administrators().await?;
-
-    repository::delete_role(change.connection(), id).await?;
-    change.ensure_administrator_remains(administrators).await?;
-    change
-        .record(
-            "role.deleted",
-            ROLE_TARGET,
-            id.as_uuid(),
-            json!({ "name": role.name, "permissions": role.permissions, "holders": holders }),
-        )
-        .await?;
-    change.commit().await
+pub(crate) struct GrantPage {
+    pub(crate) grants: Vec<GrantHolderView>,
+    pub(crate) next_cursor: Option<TimestampCursor>,
 }
 
-pub(crate) async fn grant_role_permission(
+pub(crate) async fn list_role_grants(
     pool: &PgPool,
     actor: IdentityId,
-    id: RoleId,
-    permission: Permission,
-) -> Result<(), RoleError> {
-    let mut change = AuthorityChange::begin(pool, actor, Permission::RolesManage).await?;
-    let role = change.find_manageable_role(id).await?;
-    change.require_all(&[permission].into_iter().collect())?;
-    change.require_manageable_holders(id).await?;
-
-    if !repository::insert_role_permission(change.connection(), id, permission).await? {
-        return Ok(());
+    role: SystemRole,
+    community: Option<CommunityId>,
+    before: Option<TimestampCursor>,
+    page_size: PageSize,
+) -> Result<GrantPage, RoleError> {
+    let community = scope_of(role, community)?;
+    let authority = repository::find_authority(pool, actor).await?;
+    let allowed = authority.holds_platform(PlatformPermission::PlatformRolesView)
+        || community.is_some_and(|community| {
+            authority.holds_in_community(CommunityPermission::CommunityRolesAssign, community)
+        });
+    if !allowed {
+        return Err(RoleError::PermissionDenied);
     }
-    change
-        .record(
-            "role.permission_granted",
-            ROLE_TARGET,
-            id.as_uuid(),
-            json!({ "name": role.name, "permission": permission }),
-        )
-        .await?;
-    change.commit().await
-}
-
-pub(crate) async fn revoke_role_permission(
-    pool: &PgPool,
-    actor: IdentityId,
-    id: RoleId,
-    permission: Permission,
-) -> Result<(), RoleError> {
-    let mut change = AuthorityChange::begin(pool, actor, Permission::RolesManage).await?;
-    let role = change.find_manageable_role(id).await?;
-    change.require_manageable_holders(id).await?;
-    let administrators = change.count_administrators().await?;
-
-    if !repository::delete_role_permission(change.connection(), id, permission).await? {
-        return Ok(());
+    if let Some(community) = community
+        && !repository::community_exists(pool, community).await?
+    {
+        return Err(RoleError::InvalidScope);
     }
-    change.ensure_administrator_remains(administrators).await?;
-    change
-        .record(
-            "role.permission_revoked",
-            ROLE_TARGET,
-            id.as_uuid(),
-            json!({ "name": role.name, "permission": permission }),
-        )
-        .await?;
-    change.commit().await
+    if role == SystemRole::PlatformOwner {
+        let grants = repository::find_owner_holder(pool)
+            .await?
+            .filter(|_| before.is_none())
+            .map(|holder| holder.into_view(role))
+            .into_iter()
+            .collect();
+        return Ok(GrantPage {
+            grants,
+            next_cursor: None,
+        });
+    }
+    let size = usize::from(page_size.get());
+    let mut holders = repository::list_role_grants(
+        pool,
+        role,
+        community,
+        before,
+        i64::from(page_size.get()) + 1,
+    )
+    .await?;
+    let next_cursor = if holders.len() > size {
+        holders.truncate(size);
+        holders.last().map(|holder| holder.cursor())
+    } else {
+        None
+    };
+    Ok(GrantPage {
+        grants: holders
+            .into_iter()
+            .map(|holder| holder.into_view(role))
+            .collect(),
+        next_cursor,
+    })
 }
 
 pub(crate) async fn assign_role(
@@ -419,9 +452,21 @@ pub(crate) async fn assign_role(
     actor: IdentityId,
     identity: Uuid,
     role_id: RoleId,
+    community: Option<CommunityId>,
 ) -> Result<(), RoleError> {
-    let mut change = AuthorityChange::begin(pool, actor, Permission::RolesAssign).await?;
-    let role = change.find_manageable_role(role_id).await?;
+    let role = SystemRole::from_id(role_id).ok_or(RoleError::RoleNotFound)?;
+    if !role.is_grantable() {
+        return Err(RoleError::RoleNotAssignable);
+    }
+    let community = scope_of(role, community)?;
+    require_known_community(pool, community).await?;
+    let mut change = AuthorityChange::begin_when(pool, actor, |authority| {
+        may_assign(authority, role, community)
+    })
+    .await
+    .map_err(not_assignable)?;
+    change.require_platform_owner().await?;
+    require_community(&mut change, community).await?;
     let identity_id = match find_verified_user(change.connection(), identity).await? {
         Some(identity_id) => identity_id,
         None if find_identity(change.connection(), identity)
@@ -432,10 +477,16 @@ pub(crate) async fn assign_role(
         }
         None => return Err(RoleError::IdentityNotFound),
     };
-    change.require_manageable_identity(identity_id).await?;
+    change.require_manageable(identity_id, community).await?;
 
-    if !repository::insert_role_assignment(change.connection(), identity_id, role_id, Some(actor))
-        .await?
+    if !repository::insert_role_grant(
+        change.connection(),
+        identity_id,
+        role,
+        community,
+        Some(actor),
+    )
+    .await?
     {
         return Ok(());
     }
@@ -444,7 +495,7 @@ pub(crate) async fn assign_role(
             "role.assigned",
             IDENTITY_TARGET,
             identity_id.as_uuid(),
-            json!({ "role_id": role_id, "role_name": role.name }),
+            role_details(role, community),
         )
         .await?;
     change.commit().await
@@ -455,26 +506,254 @@ pub(crate) async fn unassign_role(
     actor: IdentityId,
     identity: Uuid,
     role_id: RoleId,
+    community: Option<CommunityId>,
 ) -> Result<(), RoleError> {
-    let mut change = AuthorityChange::begin(pool, actor, Permission::RolesAssign).await?;
-    let role = change.find_manageable_role(role_id).await?;
+    let role = SystemRole::from_id(role_id).ok_or(RoleError::RoleNotFound)?;
+    if !role.is_grantable() {
+        return Err(RoleError::RoleNotAssignable);
+    }
+    let community = scope_of(role, community)?;
+    require_known_community(pool, community).await?;
+    let resigning = identity == actor.as_uuid();
+    let mut change = AuthorityChange::begin_when(pool, actor, |authority| {
+        resigning || may_revoke(authority, role, community)
+    })
+    .await
+    .map_err(not_assignable)?;
     let identity_id = find_identity(change.connection(), identity)
         .await?
         .ok_or(RoleError::IdentityNotFound)?;
-    change.require_manageable_identity(identity_id).await?;
-    let administrators = change.count_administrators().await?;
+    change.require_platform_owner().await?;
+    require_community(&mut change, community).await?;
+    if !resigning {
+        change.require_manageable(identity_id, community).await?;
+    }
 
-    if !repository::delete_role_assignment(change.connection(), identity_id, role_id).await? {
+    if !repository::delete_role_grant(change.connection(), identity_id, role, community).await? {
         return Err(RoleError::AssignmentNotFound);
     }
-    change.ensure_administrator_remains(administrators).await?;
     change
         .record(
             "role.unassigned",
             IDENTITY_TARGET,
             identity_id.as_uuid(),
-            json!({ "role_id": role_id, "role_name": role.name }),
+            role_details(role, community),
         )
         .await?;
     change.commit().await
+}
+
+fn not_assignable(error: RoleError) -> RoleError {
+    match error {
+        RoleError::PermissionDenied => RoleError::RoleNotAssignable,
+        error => error,
+    }
+}
+
+async fn require_known_community(
+    pool: &PgPool,
+    community: Option<CommunityId>,
+) -> Result<(), RoleError> {
+    match community {
+        Some(community) if !repository::community_exists(pool, community).await? => {
+            Err(RoleError::InvalidScope)
+        }
+        _ => Ok(()),
+    }
+}
+
+async fn require_community(
+    change: &mut AuthorityChange,
+    community: Option<CommunityId>,
+) -> Result<(), RoleError> {
+    match community {
+        Some(community)
+            if !repository::community_exists(change.connection(), community).await? =>
+        {
+            Err(RoleError::InvalidScope)
+        }
+        _ => Ok(()),
+    }
+}
+
+fn role_details(role: SystemRole, community: Option<CommunityId>) -> serde_json::Value {
+    json!({
+        "role_id": role.id(),
+        "role_key": role.key(),
+        "role_name": role.name(),
+        "community_id": community,
+    })
+}
+
+pub(crate) struct ManageableRoles {
+    pub(crate) owner: bool,
+    pub(crate) rank: super::roles::Rank,
+    pub(crate) manageable: bool,
+    pub(crate) assignable: Vec<RoleReference>,
+    pub(crate) revocable: Vec<RoleReference>,
+}
+
+pub(crate) async fn describe_manageable_roles(
+    pool: &PgPool,
+    viewer: &Authority,
+    viewer_id: IdentityId,
+    target_id: IdentityId,
+    eligible: bool,
+) -> Result<ManageableRoles, sqlx::Error> {
+    let owner = repository::find_platform_owner(pool).await? == Some(target_id);
+    let target = repository::find_authority(pool, target_id).await?;
+    let communities = repository::list_communities(pool).await?;
+    let held = repository::list_identity_grants(pool, target_id).await?;
+    let is_self = viewer_id == target_id;
+    let protected = owner || is_self;
+
+    let mut assignable = Vec::new();
+    if eligible && !protected {
+        for role in SystemRole::ALL
+            .into_iter()
+            .filter(|role| role.is_grantable())
+        {
+            let scopes: Vec<Option<CommunityId>> = match role.scope() {
+                RoleScope::Platform => vec![None],
+                RoleScope::Community => communities.iter().map(|row| Some(row.id)).collect(),
+            };
+            for community in scopes {
+                let already_held = held
+                    .iter()
+                    .any(|grant| grant.role == role && grant.community_id == community);
+                if !already_held
+                    && may_assign(viewer, role, community)
+                    && outranks(viewer, &target, community)
+                {
+                    assignable.push(RoleReference::new(role, community));
+                }
+            }
+        }
+    }
+    let revocable = held
+        .iter()
+        .filter(|grant| {
+            is_self
+                || (!owner
+                    && may_revoke(viewer, grant.role, grant.community_id)
+                    && outranks(viewer, &target, grant.community_id))
+        })
+        .map(|grant| RoleReference::new(grant.role, grant.community_id))
+        .collect();
+
+    Ok(ManageableRoles {
+        owner,
+        rank: target.platform_rank(),
+        manageable: !protected && outranks(viewer, &target, None),
+        assignable,
+        revocable,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::permissions::{authority::Grant, roles::CENTRAL_COMMUNITY};
+
+    fn holder(owner: bool, grants: &[(SystemRole, Option<CommunityId>)]) -> Authority {
+        Authority::resolve(
+            owner,
+            true,
+            false,
+            grants
+                .iter()
+                .map(|(role, community)| Grant {
+                    role: *role,
+                    community: *community,
+                })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn administrators_do_not_appoint_administrators() {
+        let admin = holder(false, &[(SystemRole::PlatformAdmin, None)]);
+        let owner = holder(true, &[]);
+        assert!(!may_assign(&admin, SystemRole::PlatformAdmin, None));
+        assert!(may_assign(&owner, SystemRole::PlatformAdmin, None));
+        assert!(may_assign(&admin, SystemRole::PlatformModerator, None));
+        assert!(may_assign(
+            &admin,
+            SystemRole::CommunityAdmin,
+            Some(CENTRAL_COMMUNITY)
+        ));
+    }
+
+    #[test]
+    fn community_administrators_only_appoint_community_moderators() {
+        let community_admin = holder(
+            false,
+            &[(SystemRole::CommunityAdmin, Some(CENTRAL_COMMUNITY))],
+        );
+        assert!(may_assign(
+            &community_admin,
+            SystemRole::CommunityModerator,
+            Some(CENTRAL_COMMUNITY)
+        ));
+        assert!(!may_assign(
+            &community_admin,
+            SystemRole::CommunityAdmin,
+            Some(CENTRAL_COMMUNITY)
+        ));
+        assert!(!may_assign(
+            &community_admin,
+            SystemRole::PlatformModerator,
+            None
+        ));
+        assert!(!may_revoke(
+            &community_admin,
+            SystemRole::CommunityAdmin,
+            Some(CENTRAL_COMMUNITY)
+        ));
+    }
+
+    #[test]
+    fn moderators_assign_nothing() {
+        let moderator = holder(false, &[(SystemRole::PlatformModerator, None)]);
+        for role in SystemRole::ALL {
+            assert!(!may_assign(&moderator, role, Some(CENTRAL_COMMUNITY)));
+            assert!(!may_assign(&moderator, role, None));
+        }
+    }
+
+    #[test]
+    fn nobody_assigns_the_owner_or_members() {
+        let owner = holder(true, &[]);
+        for role in [SystemRole::PlatformOwner, SystemRole::Member] {
+            assert!(!may_assign(&owner, role, None));
+            assert!(!may_revoke(&owner, role, Some(CENTRAL_COMMUNITY)));
+        }
+    }
+
+    #[test]
+    fn peers_do_not_outrank_each_other() {
+        let first = holder(false, &[(SystemRole::PlatformAdmin, None)]);
+        let second = holder(false, &[(SystemRole::PlatformAdmin, None)]);
+        let moderator = holder(false, &[(SystemRole::PlatformModerator, None)]);
+        assert!(!outranks(&first, &second, None));
+        assert!(outranks(&first, &moderator, None));
+        assert!(!outranks(&moderator, &first, None));
+        assert!(outranks(&holder(true, &[]), &first, None));
+    }
+
+    #[test]
+    fn scopes_follow_the_role() {
+        assert!(matches!(
+            scope_of(SystemRole::PlatformModerator, Some(CENTRAL_COMMUNITY)),
+            Err(RoleError::InvalidScope)
+        ));
+        assert!(matches!(
+            scope_of(SystemRole::CommunityModerator, None),
+            Err(RoleError::ScopeRequired)
+        ));
+        assert_eq!(
+            scope_of(SystemRole::CommunityAdmin, Some(CENTRAL_COMMUNITY)).unwrap(),
+            Some(CENTRAL_COMMUNITY)
+        );
+    }
 }

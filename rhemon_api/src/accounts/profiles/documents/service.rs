@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     accounts::{
-        AccountRestricted, ContributionError, IdentityId, Username,
+        AccountRestricted, ContributionError, ContributionRefused, IdentityId, Username,
         profiles::repository::lock_profile, require_unrestricted,
     },
     articles::{
@@ -69,6 +69,8 @@ pub enum PublishProfileDocumentError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
@@ -76,6 +78,7 @@ impl From<ContributionError> for PublishProfileDocumentError {
     fn from(error: ContributionError) -> Self {
         match error {
             ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Refused(refused) => refused.into(),
             ContributionError::Database(error) => Self::Database(error),
         }
     }
@@ -103,6 +106,8 @@ pub enum ChangeProfileDocumentError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
@@ -110,6 +115,7 @@ impl From<ContributionError> for ChangeProfileDocumentError {
     fn from(error: ContributionError) -> Self {
         match error {
             ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Refused(refused) => refused.into(),
             ContributionError::Database(error) => Self::Database(error),
         }
     }

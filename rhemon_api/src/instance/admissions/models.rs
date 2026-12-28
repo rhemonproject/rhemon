@@ -22,7 +22,7 @@ pub(crate) enum AdmissionSource {
 }
 
 impl AdmissionSource {
-    pub(super) fn key(self) -> &'static str {
+    pub(crate) fn key(self) -> &'static str {
         match self {
             Self::Invitation(_) => INVITATION,
             Self::Administrator(_) => ADMINISTRATOR,

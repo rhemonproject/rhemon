@@ -1,64 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use std::collections::HashMap;
+
 use sqlx::{PgConnection, PgExecutor};
 use uuid::Uuid;
 
 use super::{
-    catalog::{Permission, PermissionSet},
-    models::{FoundIdentity, Role, RoleId, RoleName, RoleReference},
+    authority::{Authority, Grant},
+    models::{FoundIdentity, GrantHolder, IdentityGrant},
+    roles::{CommunityId, SystemRole},
 };
 use crate::{
     accounts::{IdentityId, restriction_is_active},
-    database::violated_unique_constraint,
+    moderation::utc_timestamp,
     pagination::TimestampCursor,
 };
 
-const ROLE_NAME_UNIQUE_CONSTRAINT: &str = "roles_name_key";
 const ROLE_CHANGES_LOCK_KEY: i64 = 0x6573_6361_7270_726f;
-
-macro_rules! role_columns {
-    () => {
-        "roles.id, roles.name,
-         COALESCE(
-             (SELECT array_agg(role_permissions.permission ORDER BY role_permissions.permission)
-              FROM role_permissions WHERE role_permissions.role_id = roles.id),
-             '{}'
-         ) AS permissions,
-         to_char(roles.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
-             AS created_at,
-         to_char(roles.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
-             AS updated_at"
-    };
-}
-
-#[derive(sqlx::FromRow)]
-struct RoleRow {
-    id: RoleId,
-    name: String,
-    permissions: Vec<String>,
-    created_at: String,
-    updated_at: String,
-}
-
-impl From<RoleRow> for Role {
-    fn from(row: RoleRow) -> Self {
-        Self {
-            id: row.id,
-            name: row.name,
-            permissions: PermissionSet::from_keys(row.permissions.iter().map(String::as_str)),
-            created_at: row.created_at,
-            updated_at: row.updated_at,
-        }
-    }
-}
-
-#[derive(Debug, thiserror::Error)]
-pub(super) enum WriteRoleError {
-    #[error("the role name is already taken")]
-    NameTaken,
-    #[error(transparent)]
-    Database(#[from] sqlx::Error),
-}
 
 pub(super) async fn lock_role_changes(connection: &mut PgConnection) -> Result<(), sqlx::Error> {
     sqlx::query("SELECT pg_advisory_xact_lock($1)")
@@ -78,48 +36,272 @@ pub(super) async fn share_role_changes_lock(
     Ok(())
 }
 
-pub(super) async fn find_effective_permissions(
+#[derive(sqlx::FromRow)]
+struct AuthorityRow {
+    id: Uuid,
+    member: bool,
+    owner: bool,
+    restricted: bool,
+    roles: Vec<String>,
+    communities: Vec<Option<Uuid>>,
+}
+
+pub(super) async fn find_authority(
     executor: impl PgExecutor<'_>,
     identity_id: IdentityId,
-) -> Result<PermissionSet, sqlx::Error> {
-    let keys: Vec<String> = sqlx::query_scalar(concat!(
-        "SELECT DISTINCT role_permissions.permission
-         FROM role_assignments
-         JOIN role_permissions ON role_permissions.role_id = role_assignments.role_id
-         JOIN identities ON identities.id = role_assignments.identity_id
-         WHERE role_assignments.identity_id = $1
-           AND identities.kind = 'user'
-           AND NOT EXISTS (
-               SELECT 1 FROM account_restrictions
-               WHERE account_restrictions.identity_id = $1 AND ",
+) -> Result<Authority, sqlx::Error> {
+    let mut authorities = find_authorities(executor, &[identity_id.as_uuid()]).await?;
+    Ok(authorities
+        .remove(&identity_id.as_uuid())
+        .unwrap_or_default())
+}
+
+pub(super) async fn find_authorities(
+    executor: impl PgExecutor<'_>,
+    identity_ids: &[Uuid],
+) -> Result<HashMap<Uuid, Authority>, sqlx::Error> {
+    let rows: Vec<AuthorityRow> = sqlx::query_as(concat!(
+        "SELECT identities.id,
+                (identities.kind = 'user'
+                 AND users.id IS NOT NULL
+                 AND users.verification_deadline IS NULL) AS member,
+                EXISTS (SELECT 1 FROM platform_ownership
+                        WHERE platform_ownership.identity_id = identities.id) AS owner,
+                EXISTS (SELECT 1 FROM account_restrictions
+                        WHERE account_restrictions.identity_id = identities.id AND ",
         restriction_is_active!(),
-        ")"
+        "       ) AS restricted,
+                ARRAY(SELECT role_grants.role FROM role_grants
+                      WHERE role_grants.identity_id = identities.id
+                      ORDER BY role_grants.role, role_grants.community_id) AS roles,
+                ARRAY(SELECT role_grants.community_id FROM role_grants
+                      WHERE role_grants.identity_id = identities.id
+                      ORDER BY role_grants.role, role_grants.community_id) AS communities
+         FROM identities
+         LEFT JOIN users ON users.id = identities.id
+         WHERE identities.id = ANY($1)"
+    ))
+    .bind(identity_ids)
+    .fetch_all(executor)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| (row.id, resolve_authority(row)))
+        .collect())
+}
+
+fn resolve_authority(row: AuthorityRow) -> Authority {
+    let identity_id = row.id;
+    let grants = row
+        .roles
+        .iter()
+        .zip(row.communities)
+        .filter_map(|(role, community)| {
+            let parsed = SystemRole::parse(role).filter(|role| role.is_grantable());
+            if parsed.is_none() {
+                tracing::warn!(%identity_id, "ignoring a role grant with an unknown role");
+            }
+            parsed.map(|role| Grant {
+                role,
+                community: community.map(CommunityId::from_uuid),
+            })
+        })
+        .collect();
+    Authority::resolve(row.owner, row.member, row.restricted, grants)
+}
+
+pub(super) async fn find_platform_owner(
+    executor: impl PgExecutor<'_>,
+) -> Result<Option<IdentityId>, sqlx::Error> {
+    sqlx::query_scalar("SELECT identity_id FROM platform_ownership")
+        .fetch_optional(executor)
+        .await
+}
+
+pub(super) async fn community_exists(
+    executor: impl PgExecutor<'_>,
+    community: CommunityId,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM communities WHERE id = $1)")
+        .bind(community)
+        .fetch_one(executor)
+        .await
+}
+
+#[derive(Debug, sqlx::FromRow)]
+pub(super) struct CommunityRow {
+    pub(super) id: CommunityId,
+    pub(super) key: String,
+}
+
+pub(super) async fn list_communities(
+    executor: impl PgExecutor<'_>,
+) -> Result<Vec<CommunityRow>, sqlx::Error> {
+    sqlx::query_as("SELECT id, key FROM communities ORDER BY created_at, id")
+        .fetch_all(executor)
+        .await
+}
+
+pub(super) async fn insert_role_grant(
+    connection: &mut PgConnection,
+    identity_id: IdentityId,
+    role: SystemRole,
+    community: Option<CommunityId>,
+    granted_by: Option<IdentityId>,
+) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(
+        "INSERT INTO role_grants (identity_id, role, community_id, granted_by)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT ON CONSTRAINT role_grants_key DO NOTHING",
+    )
+    .bind(identity_id)
+    .bind(role.key())
+    .bind(community)
+    .bind(granted_by)
+    .execute(connection)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
+
+pub(super) async fn delete_role_grant(
+    connection: &mut PgConnection,
+    identity_id: IdentityId,
+    role: SystemRole,
+    community: Option<CommunityId>,
+) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(
+        "DELETE FROM role_grants
+         WHERE identity_id = $1 AND role = $2 AND community_id IS NOT DISTINCT FROM $3",
+    )
+    .bind(identity_id)
+    .bind(role.key())
+    .bind(community)
+    .execute(connection)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
+
+pub(super) async fn delete_role_grants_of(
+    connection: &mut PgConnection,
+    identity_id: IdentityId,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query("DELETE FROM role_grants WHERE identity_id = $1")
+        .bind(identity_id)
+        .execute(connection)
+        .await?;
+    Ok(result.rows_affected())
+}
+
+#[derive(sqlx::FromRow)]
+struct IdentityGrantRow {
+    role: String,
+    community_id: Option<CommunityId>,
+    granted_by: Option<Uuid>,
+    created_at: String,
+}
+
+pub(super) async fn list_identity_grants(
+    executor: impl PgExecutor<'_>,
+    identity_id: IdentityId,
+) -> Result<Vec<IdentityGrant>, sqlx::Error> {
+    let rows: Vec<IdentityGrantRow> = sqlx::query_as(concat!(
+        "SELECT role, community_id, granted_by, ",
+        utc_timestamp!("created_at"),
+        " AS created_at
+         FROM role_grants
+         WHERE identity_id = $1
+         ORDER BY role, community_id"
     ))
     .bind(identity_id)
     .fetch_all(executor)
     .await?;
-    Ok(PermissionSet::from_keys(keys.iter().map(String::as_str)))
+    Ok(rows
+        .into_iter()
+        .filter_map(|row| {
+            SystemRole::parse(&row.role).map(|role| IdentityGrant {
+                role,
+                community_id: row.community_id,
+                granted_by: row.granted_by,
+                created_at: row.created_at,
+            })
+        })
+        .collect())
 }
 
-pub(super) async fn find_identity_roles(
+pub(super) async fn count_role_holders(
     executor: impl PgExecutor<'_>,
-    identity_id: IdentityId,
-) -> Result<Vec<RoleReference>, sqlx::Error> {
-    sqlx::query_as::<_, (RoleId, String)>(
-        "SELECT roles.id, roles.name
-         FROM role_assignments
-         JOIN roles ON roles.id = role_assignments.role_id
-         WHERE role_assignments.identity_id = $1
-         ORDER BY lower(roles.name), roles.id",
+) -> Result<Vec<(String, i64)>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT role, count(*) FROM role_grants GROUP BY role
+         UNION ALL
+         SELECT 'platform_owner', count(*) FROM platform_ownership",
     )
-    .bind(identity_id)
     .fetch_all(executor)
     .await
-    .map(|rows| {
-        rows.into_iter()
-            .map(|(id, name)| RoleReference { id, name })
-            .collect()
-    })
+}
+
+macro_rules! grant_holder_columns {
+    () => {
+        "identities.id AS identity_id,
+         identities.username,
+         COALESCE(profiles.display_name, identities.username) AS display_name,
+         identities.kind"
+    };
+}
+
+pub(super) async fn list_role_grants(
+    executor: impl PgExecutor<'_>,
+    role: SystemRole,
+    community: Option<CommunityId>,
+    before: Option<TimestampCursor>,
+    limit: i64,
+) -> Result<Vec<GrantHolder>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        grant_holder_columns!(),
+        ", role_grants.community_id,
+           role_grants.granted_by, ",
+        utc_timestamp!("role_grants.created_at"),
+        " AS created_at,
+           (extract(epoch FROM role_grants.created_at) * 1000000)::int8 AS created_at_micros
+         FROM role_grants
+         JOIN identities ON identities.id = role_grants.identity_id
+         LEFT JOIN profiles ON profiles.identity_id = identities.id
+         WHERE role_grants.role = $1
+           AND role_grants.community_id IS NOT DISTINCT FROM $2
+           AND (role_grants.created_at, role_grants.identity_id) < (
+               COALESCE('epoch'::timestamptz + $3 * interval '1 microsecond', 'infinity'),
+               $4
+           )
+         ORDER BY role_grants.created_at DESC, role_grants.identity_id DESC
+         LIMIT $5"
+    ))
+    .bind(role.key())
+    .bind(community)
+    .bind(before.map(|cursor| cursor.micros))
+    .bind(before.map_or(Uuid::max(), |cursor| cursor.id))
+    .bind(limit)
+    .fetch_all(executor)
+    .await
+}
+
+pub(super) async fn find_owner_holder(
+    executor: impl PgExecutor<'_>,
+) -> Result<Option<GrantHolder>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        grant_holder_columns!(),
+        ", NULL::uuid AS community_id,
+           NULL::uuid AS granted_by, ",
+        utc_timestamp!("platform_ownership.since"),
+        " AS created_at,
+           (extract(epoch FROM platform_ownership.since) * 1000000)::int8 AS created_at_micros
+         FROM platform_ownership
+         JOIN identities ON identities.id = platform_ownership.identity_id
+         LEFT JOIN profiles ON profiles.identity_id = identities.id"
+    ))
+    .fetch_optional(executor)
+    .await
 }
 
 macro_rules! found_identity_columns {
@@ -151,7 +333,7 @@ macro_rules! found_identity_columns {
 pub(super) async fn find_identities_by_prefix(
     executor: impl PgExecutor<'_>,
     username_prefix: &str,
-    holder_of: Option<Permission>,
+    holder_roles: Option<&[&str]>,
     limit: i64,
 ) -> Result<Vec<FoundIdentity>, sqlx::Error> {
     sqlx::query_as(concat!(
@@ -160,21 +342,23 @@ pub(super) async fn find_identities_by_prefix(
         found_identity_columns!(),
         "    WHERE identities.username LIKE $1
          ) AS found
-         WHERE $2::text IS NULL
+         WHERE $2::text[] IS NULL
              OR (found.kind = 'user'
                  AND found.verified
                  AND NOT found.restricted
-                 AND EXISTS (
-                     SELECT 1 FROM role_assignments
-                     JOIN role_permissions
-                         ON role_permissions.role_id = role_assignments.role_id
-                     WHERE role_assignments.identity_id = found.id
-                       AND role_permissions.permission = $2))
+                 AND (EXISTS (
+                          SELECT 1 FROM role_grants
+                          WHERE role_grants.identity_id = found.id
+                            AND role_grants.community_id IS NULL
+                            AND role_grants.role = ANY($2))
+                      OR EXISTS (
+                          SELECT 1 FROM platform_ownership
+                          WHERE platform_ownership.identity_id = found.id)))
          ORDER BY found.username
          LIMIT $3"
     ))
     .bind(format!("{}%", escape_like_wildcards(username_prefix)))
-    .bind(holder_of.map(Permission::key))
+    .bind(holder_roles)
     .bind(limit)
     .fetch_all(executor)
     .await
@@ -225,292 +409,4 @@ fn escape_like_wildcards(text: &str) -> String {
         escaped.push(character);
     }
     escaped
-}
-
-pub(super) async fn count_effective_administrators(
-    connection: &mut PgConnection,
-) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar(concat!(
-        "SELECT count(*) FROM (
-             SELECT role_assignments.identity_id
-             FROM role_assignments
-             JOIN identities ON identities.id = role_assignments.identity_id
-             JOIN users ON users.id = identities.id
-             JOIN role_permissions ON role_permissions.role_id = role_assignments.role_id
-             WHERE identities.kind = 'user'
-               AND users.verification_deadline IS NULL
-               AND role_permissions.permission = ANY($1)
-               AND NOT EXISTS (
-                   SELECT 1 FROM account_restrictions
-                   WHERE account_restrictions.identity_id = role_assignments.identity_id AND ",
-        restriction_is_active!(),
-        ")
-               AND (
-                   EXISTS (SELECT 1 FROM instance_settings WHERE access = 'public')
-                   OR EXISTS (
-                       SELECT 1 FROM instance_admissions
-                       WHERE instance_admissions.identity_id = role_assignments.identity_id))
-             GROUP BY role_assignments.identity_id
-             HAVING count(DISTINCT role_permissions.permission) = cardinality($1)
-         ) AS administrators"
-    ))
-    .bind(Permission::all_keys())
-    .fetch_one(connection)
-    .await
-}
-
-pub(super) async fn role_exceeds(
-    connection: &mut PgConnection,
-    role_id: RoleId,
-    permissions: &[&str],
-) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT EXISTS (
-             SELECT 1 FROM role_permissions
-             WHERE role_id = $1 AND NOT (permission = ANY($2))
-         )",
-    )
-    .bind(role_id)
-    .bind(permissions)
-    .fetch_one(connection)
-    .await
-}
-
-pub(super) async fn identity_exceeds(
-    connection: &mut PgConnection,
-    identity_id: IdentityId,
-    permissions: &[&str],
-) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT EXISTS (
-             SELECT 1 FROM role_assignments
-             JOIN role_permissions ON role_permissions.role_id = role_assignments.role_id
-             WHERE role_assignments.identity_id = $1
-               AND NOT (role_permissions.permission = ANY($2))
-         )",
-    )
-    .bind(identity_id)
-    .bind(permissions)
-    .fetch_one(connection)
-    .await
-}
-
-pub(super) async fn role_holders_exceed(
-    connection: &mut PgConnection,
-    role_id: RoleId,
-    permissions: &[&str],
-) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT EXISTS (
-             SELECT 1 FROM role_assignments AS holders
-             JOIN role_assignments AS held ON held.identity_id = holders.identity_id
-             JOIN role_permissions ON role_permissions.role_id = held.role_id
-             WHERE holders.role_id = $1 AND NOT (role_permissions.permission = ANY($2))
-         )",
-    )
-    .bind(role_id)
-    .bind(permissions)
-    .fetch_one(connection)
-    .await
-}
-
-pub(super) async fn find_role_holders(
-    connection: &mut PgConnection,
-    role_id: RoleId,
-) -> Result<Vec<IdentityId>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT identity_id FROM role_assignments WHERE role_id = $1 ORDER BY identity_id",
-    )
-    .bind(role_id)
-    .fetch_all(connection)
-    .await
-}
-
-pub(super) async fn role_has_other_holders(
-    connection: &mut PgConnection,
-    role_id: RoleId,
-    identity_id: IdentityId,
-) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT EXISTS (
-             SELECT 1 FROM role_assignments WHERE role_id = $1 AND identity_id <> $2
-         )",
-    )
-    .bind(role_id)
-    .bind(identity_id)
-    .fetch_one(connection)
-    .await
-}
-
-pub(super) async fn list_roles(
-    executor: impl PgExecutor<'_>,
-    limit: i64,
-) -> Result<Vec<Role>, sqlx::Error> {
-    let rows: Vec<RoleRow> = sqlx::query_as(concat!(
-        "SELECT ",
-        role_columns!(),
-        " FROM roles ORDER BY lower(roles.name), roles.id LIMIT $1"
-    ))
-    .bind(limit)
-    .fetch_all(executor)
-    .await?;
-    Ok(rows.into_iter().map(Role::from).collect())
-}
-
-pub(super) async fn find_role(
-    executor: impl PgExecutor<'_>,
-    id: RoleId,
-) -> Result<Option<Role>, sqlx::Error> {
-    let row: Option<RoleRow> = sqlx::query_as(concat!(
-        "SELECT ",
-        role_columns!(),
-        " FROM roles WHERE roles.id = $1"
-    ))
-    .bind(id)
-    .fetch_optional(executor)
-    .await?;
-    Ok(row.map(Role::from))
-}
-
-pub(super) async fn find_role_by_name(
-    connection: &mut PgConnection,
-    name: &RoleName,
-) -> Result<Option<Role>, sqlx::Error> {
-    let row: Option<RoleRow> = sqlx::query_as(concat!(
-        "SELECT ",
-        role_columns!(),
-        " FROM roles WHERE lower(roles.name) = lower($1)"
-    ))
-    .bind(name.as_str())
-    .fetch_optional(connection)
-    .await?;
-    Ok(row.map(Role::from))
-}
-
-pub(super) async fn count_roles(connection: &mut PgConnection) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar("SELECT count(*) FROM roles")
-        .fetch_one(connection)
-        .await
-}
-
-pub(super) async fn insert_role(
-    connection: &mut PgConnection,
-    id: RoleId,
-    name: &RoleName,
-) -> Result<(), WriteRoleError> {
-    sqlx::query("INSERT INTO roles (id, name) VALUES ($1, $2)")
-        .bind(id)
-        .bind(name.as_str())
-        .execute(connection)
-        .await
-        .map_err(write_role_error)?;
-    Ok(())
-}
-
-pub(super) async fn rename_role(
-    connection: &mut PgConnection,
-    id: RoleId,
-    name: &RoleName,
-) -> Result<(), WriteRoleError> {
-    sqlx::query("UPDATE roles SET name = $2, updated_at = now() WHERE id = $1")
-        .bind(id)
-        .bind(name.as_str())
-        .execute(connection)
-        .await
-        .map_err(write_role_error)?;
-    Ok(())
-}
-
-fn write_role_error(error: sqlx::Error) -> WriteRoleError {
-    match violated_unique_constraint(&error) {
-        Some(ROLE_NAME_UNIQUE_CONSTRAINT) => WriteRoleError::NameTaken,
-        _ => WriteRoleError::Database(error),
-    }
-}
-
-pub(super) async fn delete_role(
-    connection: &mut PgConnection,
-    id: RoleId,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM roles WHERE id = $1")
-        .bind(id)
-        .execute(connection)
-        .await?;
-    Ok(())
-}
-
-pub(super) async fn insert_role_permission(
-    connection: &mut PgConnection,
-    role_id: RoleId,
-    permission: Permission,
-) -> Result<bool, sqlx::Error> {
-    let result = sqlx::query(
-        "INSERT INTO role_permissions (role_id, permission) VALUES ($1, $2)
-         ON CONFLICT DO NOTHING",
-    )
-    .bind(role_id)
-    .bind(permission.key())
-    .execute(&mut *connection)
-    .await?;
-    touch_role(connection, role_id, result.rows_affected()).await
-}
-
-pub(super) async fn delete_role_permission(
-    connection: &mut PgConnection,
-    role_id: RoleId,
-    permission: Permission,
-) -> Result<bool, sqlx::Error> {
-    let result = sqlx::query("DELETE FROM role_permissions WHERE role_id = $1 AND permission = $2")
-        .bind(role_id)
-        .bind(permission.key())
-        .execute(&mut *connection)
-        .await?;
-    touch_role(connection, role_id, result.rows_affected()).await
-}
-
-async fn touch_role(
-    connection: &mut PgConnection,
-    role_id: RoleId,
-    changed_rows: u64,
-) -> Result<bool, sqlx::Error> {
-    if changed_rows == 0 {
-        return Ok(false);
-    }
-    sqlx::query("UPDATE roles SET updated_at = now() WHERE id = $1")
-        .bind(role_id)
-        .execute(connection)
-        .await?;
-    Ok(true)
-}
-
-pub(super) async fn insert_role_assignment(
-    connection: &mut PgConnection,
-    identity_id: IdentityId,
-    role_id: RoleId,
-    assigned_by: Option<IdentityId>,
-) -> Result<bool, sqlx::Error> {
-    let result = sqlx::query(
-        "INSERT INTO role_assignments (identity_id, role_id, assigned_by) VALUES ($1, $2, $3)
-         ON CONFLICT DO NOTHING",
-    )
-    .bind(identity_id)
-    .bind(role_id)
-    .bind(assigned_by)
-    .execute(connection)
-    .await?;
-    Ok(result.rows_affected() == 1)
-}
-
-pub(super) async fn delete_role_assignment(
-    connection: &mut PgConnection,
-    identity_id: IdentityId,
-    role_id: RoleId,
-) -> Result<bool, sqlx::Error> {
-    let result =
-        sqlx::query("DELETE FROM role_assignments WHERE identity_id = $1 AND role_id = $2")
-            .bind(identity_id)
-            .bind(role_id)
-            .execute(connection)
-            .await?;
-    Ok(result.rows_affected() == 1)
 }

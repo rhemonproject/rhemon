@@ -9,9 +9,10 @@ use super::{
     repository::{self, NewTextKindChange},
 };
 use crate::{
-    accounts::{AccountRestricted, ContributionError, IdentityId},
+    accounts::{AccountRestricted, ContributionError, ContributionRefused, IdentityId},
     articles::{
-        ArticleId, ArticleLookup, ArticleProtected, EditArticleError, limits::lock_contributor,
+        ArticleId, ArticleLookup, ArticleProtected, EditArticleError,
+        limits::{CHANGING_PUBLISHED, lock_contributor},
         protections::require_editable,
     },
 };
@@ -28,6 +29,8 @@ pub enum ChangeTextKindError {
     ArticleLimitExceeded(TextKindLimitExceeded),
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
     #[error(transparent)]
     ArticleProtected(#[from] ArticleProtected),
     #[error(transparent)]
@@ -47,6 +50,7 @@ impl From<ContributionError> for ChangeTextKindError {
     fn from(error: ContributionError) -> Self {
         match error {
             ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Refused(refused) => refused.into(),
             ContributionError::Database(error) => Self::Database(error),
         }
     }
@@ -60,7 +64,7 @@ pub async fn change_article_text_kind(
     actor: IdentityId,
 ) -> Result<ArticleId, ChangeTextKindError> {
     let mut transaction = db.begin().await?;
-    lock_contributor(&mut transaction, actor).await?;
+    lock_contributor(&mut transaction, actor, CHANGING_PUBLISHED).await?;
     let article = repository::lock_article(&mut transaction, article)
         .await?
         .ok_or(ChangeTextKindError::NotFound)?;

@@ -109,6 +109,7 @@ impl From<CreateDraftError> for ApiError {
             CreateDraftError::QuotaExceeded(usage) => reject_exhausted_quota(&error, usage),
             CreateDraftError::UnavailableMedia(media) => reject_unavailable_media(&error, media),
             CreateDraftError::Redaction(error) => error.into(),
+            CreateDraftError::Contribution(error) => error.into(),
             CreateDraftError::Database(error) => Self::internal(error),
         }
     }
@@ -135,6 +136,7 @@ impl From<SaveDraftError> for ApiError {
             }
             SaveDraftError::QuotaExceeded(usage) => reject_exhausted_quota(&error, usage),
             SaveDraftError::UnavailableMedia(media) => reject_unavailable_media(&error, media),
+            SaveDraftError::Contribution(error) => error.into(),
             SaveDraftError::Database(error) => Self::internal(error),
         }
     }

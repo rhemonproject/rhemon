@@ -17,6 +17,7 @@ use crate::{
     content_language::{ContentLanguage, ContentLanguageFilter},
     licences::{CURRENT_LICENCE_KEY, CURRENT_TERMS_VERSION, LicenceReference},
     media::MediaId,
+    permissions::CommunityId,
 };
 
 const AUTHOR_PUBLICATIONS_LOCK_NAMESPACE: i32 = 0x6172_7469;
@@ -468,6 +469,18 @@ impl<'a> From<&'a ArticleLookup> for LookupKeys<'a> {
             },
         }
     }
+}
+
+pub(super) async fn find_article_community(
+    executor: impl PgExecutor<'_>,
+    article: ArticleId,
+) -> Result<Option<CommunityId>, sqlx::Error> {
+    let community: Option<Uuid> =
+        sqlx::query_scalar("SELECT community_id FROM articles WHERE id = $1")
+            .bind(article)
+            .fetch_optional(executor)
+            .await?;
+    Ok(community.map(CommunityId::from_uuid))
 }
 
 pub(super) async fn find_article_head(

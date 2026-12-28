@@ -54,10 +54,10 @@ pub(crate) use profiles::{
     find_profile_document_language, is_blank_character, is_spoofing_character,
     publish_profile_document_in_transaction, respond_with_own_document,
 };
-pub use restrictions::{AccountRestricted, ContributionError};
+pub use restrictions::{AccountRestricted, ContributionError, ContributionRefused};
 pub(crate) use restrictions::{
-    ContributorSession, is_restricted, list_exported_restrictions, require_unrestricted,
-    restriction_is_active,
+    ContributorSession, is_restricted, list_exported_restrictions, require_contribution,
+    require_unrestricted, restriction_is_active,
 };
 pub(crate) use sessions::{
     CsrfProtectedSession, CurrentSession, SessionSettings, list_exported_sessions, private_json,

@@ -17,7 +17,7 @@ use axum::{
     },
 };
 use http_body_util::BodyExt;
-use moderation::{ApiResponse, Session, TestApp, document, licence, parse_id};
+use moderation::{ApiResponse, CENTRAL_COMMUNITY, Session, TestApp, document, licence, parse_id};
 use rhemon_api::{
     app::build_router,
     client_ip::TrustedProxies,
@@ -41,6 +41,7 @@ const REGISTER_TIMEOUT: Duration = Duration::from_secs(3600);
 const EXPORTS_PER_HOUR: usize = 5;
 const RUNNING_EXPORTS: usize = 4;
 const MANY_ROWS: i32 = 205;
+const COMMUNITY_MODERATOR_ROLE: &str = "726f6c65-0000-4000-8000-000000000005";
 const WAIT_ATTEMPTS: u32 = 400;
 const WAIT_STEP: Duration = Duration::from_millis(25);
 const SECRET: &str = "Secret sentence about a private person.";
@@ -81,13 +82,13 @@ const SECTIONS: [&str; 25] = [
 ];
 
 const MANY_ROWS_STATEMENTS: [&str; 12] = [
-    "WITH new_roles AS (
-         INSERT INTO roles (id, name)
-         SELECT gen_random_uuid(), 'Role ' || number FROM generate_series(1, $4) AS number
+    "WITH new_communities AS (
+         INSERT INTO communities (id, key)
+         SELECT gen_random_uuid(), 'community_' || number FROM generate_series(1, $4) AS number
          RETURNING id
      )
-     INSERT INTO role_assignments (identity_id, role_id)
-     SELECT $1, id FROM new_roles WHERE $2::uuid <> $3::uuid",
+     INSERT INTO role_grants (identity_id, role, community_id)
+     SELECT $1, 'community_moderator', id FROM new_communities WHERE $2::uuid <> $3::uuid",
     "INSERT INTO identity_badges
          (id, identity_id, badge, origin, awarded_at, ended_at, end_reason)
      SELECT gen_random_uuid(), $1, 'staff', 'system', now() - number * interval '1 day',
@@ -496,7 +497,7 @@ async fn exports_the_account_and_its_profile(pool: PgPool) {
     let ada = app.sign_in("ada.lovelace").await;
     let grace = app.sign_in("grace").await;
     publish_profile(&app, &ada).await;
-    let role = app.hold(&ada, &["discussions.moderate"]).await;
+    app.grant_role(&ada, "community_moderator").await;
     let media = insert_media(&app, &ada, false).await;
     let removed_media = insert_media(&app, &ada, true).await;
     complete_profile(&app, &ada, media).await;
@@ -553,7 +554,9 @@ async fn exports_the_account_and_its_profile(pool: PgPool) {
 
     let roles = entries(&export, "roles");
     assert_eq!(roles.len(), 1);
-    assert_eq!(roles[0]["id"], role.to_string());
+    assert_eq!(roles[0]["id"], COMMUNITY_MODERATOR_ROLE);
+    assert_eq!(roles[0]["key"], "community_moderator");
+    assert_eq!(roles[0]["community_id"], CENTRAL_COMMUNITY);
     assert_is_timestamp(&roles[0]["assigned_at"]);
     let badges = entries(&export, "badges");
     assert_eq!(badges.len(), 1);
@@ -768,7 +771,7 @@ async fn never_contains_secrets_or_data_of_others(pool: PgPool) {
     let (app, _register) = new_app(pool);
     let ada = app.sign_in("ada").await;
     let grace = app.sign_in("grace").await;
-    app.hold(&grace, &["discussions.moderate"]).await;
+    app.grant_role(&grace, "community_moderator").await;
     let article = app.create_article(&ada, "en").await;
     let foreign_article = app.create_article(&grace, "en").await;
     create_comment(&app, &grace, article, None, "Written by somebody else").await;
@@ -1303,8 +1306,12 @@ async fn contains_complete_lists_in_a_stable_order(pool: PgPool) {
         assert_eq!(distinct.len(), expected, "{section}");
     }
 
+    let communities: Vec<&str> = entries(&export, "roles")
+        .iter()
+        .map(|entry| entry["community_id"].as_str().unwrap())
+        .collect();
+    assert!(communities.is_sorted_by(|first, second| first < second));
     for (section, key) in [
-        ("roles", "id"),
         ("media", "id"),
         ("article_changes", "id"),
         ("drafts", "id"),

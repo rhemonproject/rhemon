@@ -4,192 +4,257 @@ use std::collections::BTreeSet;
 
 use serde::{Serialize, Serializer};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Permission {
-    AccountsAdmit,
-    AccountsRestrict,
-    ArticlesEditProtected,
-    ArticlesProtect,
-    AuditLogRead,
-    BotsManage,
-    ContentRedact,
-    DiscussionsModerate,
-    InstanceConfigure,
-    InvitationsManage,
-    MediaRemove,
-    ReportsManage,
-    RolesAssign,
-    RolesManage,
-    SystemView,
-}
-
-impl Permission {
-    pub const ALL: [Self; 15] = [
-        Self::AccountsAdmit,
-        Self::AccountsRestrict,
-        Self::ArticlesEditProtected,
-        Self::ArticlesProtect,
-        Self::AuditLogRead,
-        Self::BotsManage,
-        Self::ContentRedact,
-        Self::DiscussionsModerate,
-        Self::InstanceConfigure,
-        Self::InvitationsManage,
-        Self::MediaRemove,
-        Self::ReportsManage,
-        Self::RolesAssign,
-        Self::RolesManage,
-        Self::SystemView,
-    ];
-
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::RolesManage => "roles.manage",
-            Self::RolesAssign => "roles.assign",
-            Self::AuditLogRead => "audit_log.read",
-            Self::BotsManage => "bots.manage",
-            Self::MediaRemove => "media.remove",
-            Self::ContentRedact => "content.redact",
-            Self::DiscussionsModerate => "discussions.moderate",
-            Self::ReportsManage => "reports.manage",
-            Self::AccountsAdmit => "accounts.admit",
-            Self::AccountsRestrict => "accounts.restrict",
-            Self::InstanceConfigure => "instance.configure",
-            Self::InvitationsManage => "invitations.manage",
-            Self::ArticlesEditProtected => "articles.edit_protected",
-            Self::ArticlesProtect => "articles.protect",
-            Self::SystemView => "system.view",
+macro_rules! permission_kind {
+    ($name:ident { $($variant:ident => $key:literal, $description:literal;)+ }) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        pub enum $name {
+            $($variant,)+
         }
-    }
 
-    pub fn description(self) -> &'static str {
-        match self {
-            Self::RolesManage => "Create, rename and delete roles and change their permissions.",
-            Self::RolesAssign => "Assign roles to accounts and remove them.",
-            Self::AuditLogRead => "Read the audit log.",
-            Self::BotsManage => {
-                "Grant and revoke bot capabilities, disable, enable and retire bots."
+        impl $name {
+            pub const ALL: &'static [Self] = &[$(Self::$variant,)+];
+
+            pub fn key(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $key,)+
+                }
             }
-            Self::MediaRemove => "Remove media so that it is no longer delivered.",
-            Self::ContentRedact => "Irreversibly redact published content from stored history.",
-            Self::DiscussionsModerate => "Remove and restore comments in discussions.",
-            Self::ReportsManage => "Read and process reports, including their case files.",
-            Self::AccountsAdmit => "Admit accounts to a private instance and withdraw admissions.",
-            Self::InstanceConfigure => "Change who can read the instance and who can register.",
-            Self::InvitationsManage => "Create, list and revoke invitations.",
-            Self::AccountsRestrict => "Restrict accounts and bots and lift restrictions.",
-            Self::ArticlesEditProtected => "Change protected articles.",
-            Self::ArticlesProtect => "Protect articles from changes and lift protections.",
-            Self::SystemView => "View the status of the database, search and background queues.",
+
+            pub fn description(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $description,)+
+                }
+            }
+
+            pub fn parse(key: &str) -> Option<Self> {
+                Self::ALL.iter().copied().find(|permission| permission.key() == key)
+            }
         }
-    }
 
-    pub fn parse(key: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|permission| permission.key() == key)
-    }
-
-    pub(crate) fn all_keys() -> Vec<&'static str> {
-        Self::ALL.into_iter().map(Self::key).collect()
-    }
+        impl Serialize for $name {
+            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serializer.serialize_str(self.key())
+            }
+        }
+    };
 }
 
-impl Serialize for Permission {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(self.key())
-    }
+permission_kind!(PlatformPermission {
+    ContentMediaManage => "content.media.manage",
+        "Remove media of other accounts so that it is no longer delivered.";
+    ContentRedact => "content.redact",
+        "Irreversibly redact published content from stored history.";
+    PlatformAuditView => "platform.audit.view", "Read the audit log.";
+    PlatformBotsManage => "platform.bots.manage",
+        "Grant and revoke bot capabilities, disable, enable and retire bots.";
+    PlatformMembersManage => "platform.members.manage",
+        "Admit accounts, withdraw admissions and manage invitations.";
+    PlatformMembersSuspend => "platform.members.suspend",
+        "Restrict accounts and bots for any duration and lift any restriction.";
+    PlatformMembersView => "platform.members.view", "Search and view accounts and bots.";
+    PlatformModerationResolve => "platform.moderation.resolve",
+        "Assign, assess and decide reports.";
+    PlatformModerationSuspend => "platform.moderation.suspend",
+        "Restrict accounts and bots for a limited time.";
+    PlatformModerationUnsuspend => "platform.moderation.unsuspend",
+        "Lift restrictions of a limited time.";
+    PlatformModerationView => "platform.moderation.view",
+        "Read reports, including their case files.";
+    PlatformRolesAssign => "platform.roles.assign",
+        "Assign moderator and community roles.";
+    PlatformRolesRevoke => "platform.roles.revoke",
+        "Remove moderator and community roles.";
+    PlatformRolesView => "platform.roles.view", "View roles and who holds them.";
+    PlatformSettingsManage => "platform.settings.manage",
+        "Change who can read Rhemon and who can register.";
+    PlatformSettingsView => "platform.settings.view",
+        "View the status of the database, search and background queues.";
+    PlatformStaffManage => "platform.staff.manage",
+        "Assign and remove the platform administrator role.";
+});
+
+permission_kind!(CommunityPermission {
+    CommunityMembersView => "community.members.view", "View the members of the community.";
+    CommunityModerationHide => "community.moderation.hide",
+        "Remove and restore comments in discussions of the community.";
+    CommunityRolesAssign => "community.roles.assign",
+        "Assign and remove the community moderator role in the community.";
+    ContentArticleEditProtected => "content.article.edit_protected",
+        "Change protected articles of the community.";
+    ContentArticleProtect => "content.article.protect",
+        "Protect articles of the community and lift protections.";
+});
+
+permission_kind!(Contribution {
+    ArticleCreate => "content.article.create", "Create articles and drafts of new articles.";
+    ArticleEdit => "content.article.edit",
+        "Edit articles, their drafts, addresses, languages and translations.";
+    ArticlePublish => "content.article.publish", "Publish changes immediately.";
+    ArticleRestore => "content.article.restore", "Restore and revert revisions.";
+    DiscussionComment => "content.discussion.comment", "Write and edit comments.";
+    MediaUpload => "content.media.upload", "Upload and release media.";
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PermissionScope {
+    Platform,
+    Community,
+    Contribution,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct CatalogEntry {
+    pub key: &'static str,
+    pub scope: PermissionScope,
+    pub description: &'static str,
+}
+
+pub fn permission_catalog() -> Vec<CatalogEntry> {
+    let platform = PlatformPermission::ALL
+        .iter()
+        .map(|permission| CatalogEntry {
+            key: permission.key(),
+            scope: PermissionScope::Platform,
+            description: permission.description(),
+        });
+    let community = CommunityPermission::ALL
+        .iter()
+        .map(|permission| CatalogEntry {
+            key: permission.key(),
+            scope: PermissionScope::Community,
+            description: permission.description(),
+        });
+    let contributions = Contribution::ALL.iter().map(|contribution| CatalogEntry {
+        key: contribution.key(),
+        scope: PermissionScope::Contribution,
+        description: contribution.description(),
+    });
+    let mut entries: Vec<CatalogEntry> = platform.chain(community).chain(contributions).collect();
+    entries.sort_unstable_by_key(|entry| entry.key);
+    entries
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
-pub struct PermissionSet(BTreeSet<Permission>);
+pub struct PermissionSet<P: Ord>(BTreeSet<P>);
 
-impl PermissionSet {
-    pub(crate) fn from_keys<'a>(keys: impl IntoIterator<Item = &'a str>) -> Self {
-        Self(keys.into_iter().filter_map(Permission::parse).collect())
+impl<P: Ord> Default for PermissionSet<P> {
+    fn default() -> Self {
+        Self(BTreeSet::new())
     }
+}
 
-    pub fn contains(&self, permission: Permission) -> bool {
+impl<P: Ord + Copy> PermissionSet<P> {
+    pub fn contains(&self, permission: P) -> bool {
         self.0.contains(&permission)
     }
 
-    pub fn includes(&self, other: &Self) -> bool {
-        other.0.is_subset(&self.0)
+    pub fn contains_any(&self, accepted: &[P]) -> bool {
+        accepted
+            .iter()
+            .any(|permission| self.0.contains(permission))
     }
 
-    pub(crate) fn iter(&self) -> impl Iterator<Item = Permission> + '_ {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = P> + '_ {
         self.0.iter().copied()
     }
 
-    pub(crate) fn keys(&self) -> Vec<&'static str> {
-        self.iter().map(Permission::key).collect()
+    pub(crate) fn extend(&mut self, permissions: impl IntoIterator<Item = P>) {
+        self.0.extend(permissions);
     }
 }
 
-impl FromIterator<Permission> for PermissionSet {
-    fn from_iter<I: IntoIterator<Item = Permission>>(permissions: I) -> Self {
+impl<P: Ord> FromIterator<P> for PermissionSet<P> {
+    fn from_iter<I: IntoIterator<Item = P>>(permissions: I) -> Self {
         Self(permissions.into_iter().collect())
     }
 }
+
+pub type PlatformPermissionSet = PermissionSet<PlatformPermission>;
+pub type CommunityPermissionSet = PermissionSet<CommunityPermission>;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn keys_are_unique_and_round_trip() {
-        let keys: BTreeSet<&str> = Permission::ALL.into_iter().map(Permission::key).collect();
-
-        assert_eq!(keys.len(), Permission::ALL.len());
-        for permission in Permission::ALL {
-            assert_eq!(Permission::parse(permission.key()), Some(permission));
-            assert!(!permission.description().is_empty());
-        }
-        assert_eq!(Permission::parse("roles.manage "), None);
-        assert_eq!(Permission::parse("Roles.Manage"), None);
-    }
-
-    #[test]
-    fn orders_permissions_by_key() {
-        let keys = Permission::all_keys();
-        let mut sorted = keys.clone();
-        sorted.sort_unstable();
-
-        assert_eq!(keys, sorted);
-        assert!(Permission::ALL.is_sorted());
-    }
-
-    #[test]
-    fn keys_match_the_stored_format() {
-        for key in Permission::all_keys() {
-            let segments: Vec<&str> = key.split('.').collect();
-            assert!(segments.len() >= 2, "{key}");
-            assert!(segments.iter().all(|segment| {
+    fn keys_match_the_stored_format(key: &str) -> bool {
+        let segments: Vec<&str> = key.split('.').collect();
+        segments.len() >= 2
+            && segments.iter().all(|segment| {
                 segment.starts_with(|character: char| character.is_ascii_lowercase())
                     && segment
                         .chars()
                         .all(|character| character.is_ascii_lowercase() || character == '_')
-            }));
+            })
+    }
+
+    #[test]
+    fn keys_are_unique_sorted_and_well_formed() {
+        let catalog = permission_catalog();
+        let keys: Vec<&str> = catalog.iter().map(|entry| entry.key).collect();
+        let unique: BTreeSet<&str> = keys.iter().copied().collect();
+
+        assert_eq!(unique.len(), keys.len());
+        assert!(keys.is_sorted());
+        for entry in &catalog {
+            assert!(keys_match_the_stored_format(entry.key), "{}", entry.key);
+            assert!(!entry.description.is_empty());
         }
     }
 
     #[test]
-    fn ignores_unknown_stored_permissions() {
-        let set = PermissionSet::from_keys(["roles.assign", "articles.retired"]);
-
-        assert!(set.contains(Permission::RolesAssign));
-        assert_eq!(set.iter().count(), 1);
+    fn variants_are_ordered_by_key() {
+        assert!(PlatformPermission::ALL.is_sorted());
+        assert!(
+            PlatformPermission::ALL
+                .iter()
+                .map(|permission| permission.key())
+                .is_sorted()
+        );
+        assert!(CommunityPermission::ALL.is_sorted());
+        assert!(
+            CommunityPermission::ALL
+                .iter()
+                .map(|permission| permission.key())
+                .is_sorted()
+        );
+        assert!(Contribution::ALL.is_sorted());
+        assert!(
+            Contribution::ALL
+                .iter()
+                .map(|contribution| contribution.key())
+                .is_sorted()
+        );
     }
 
     #[test]
-    fn compares_permission_sets_by_inclusion() {
-        let all: PermissionSet = Permission::ALL.into_iter().collect();
-        let assign: PermissionSet = [Permission::RolesAssign].into_iter().collect();
-
-        assert!(all.includes(&assign));
-        assert!(all.includes(&all));
-        assert!(assign.includes(&PermissionSet::default()));
-        assert!(!assign.includes(&all));
+    fn keys_round_trip_and_reject_legacy_keys() {
+        for permission in PlatformPermission::ALL {
+            assert_eq!(
+                PlatformPermission::parse(permission.key()),
+                Some(*permission)
+            );
+        }
+        for permission in CommunityPermission::ALL {
+            assert_eq!(
+                CommunityPermission::parse(permission.key()),
+                Some(*permission)
+            );
+        }
+        for legacy in [
+            "roles.manage",
+            "reports.manage",
+            "articles.protect",
+            "system.view",
+        ] {
+            assert_eq!(PlatformPermission::parse(legacy), None);
+            assert_eq!(CommunityPermission::parse(legacy), None);
+        }
+        assert_eq!(PlatformPermission::parse("Platform.Audit.View"), None);
     }
 }

@@ -19,7 +19,9 @@ use crate::{
     audit::{AuditEvent, record_audit_event},
     media::{FindMediaError, MediaId, find_visible_media},
     pagination::PageSize,
-    permissions::{Permission, RoleError, authorize, authorize_in_transaction},
+    permissions::{
+        PlatformPermission, RoleError, authorize_platform, authorize_platform_in_transaction,
+    },
 };
 
 const AUDIT_TARGET: &str = "report_case";
@@ -27,7 +29,8 @@ const FIELD_TARGET_URL: &str = "target_url";
 const FIELD_DESCRIPTION: &str = "description";
 const FIELD_CONTACT_EMAIL: &str = "contact_email";
 const FIELD_REPORTED_COMMENT: &str = "reported_comment";
-const REPORT_PERMISSION: [Permission; 1] = [Permission::ReportsManage];
+const VIEWING_REPORTS: [PlatformPermission; 1] = [PlatformPermission::PlatformModerationView];
+const RESOLVING_REPORTS: [PlatformPermission; 1] = [PlatformPermission::PlatformModerationResolve];
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ReportError {
@@ -169,7 +172,7 @@ pub(crate) async fn list_cases(
     before: Option<Uuid>,
     page_size: PageSize,
 ) -> Result<CasePage, ReportError> {
-    authorize(db, actor, &REPORT_PERMISSION).await?;
+    authorize_platform(db, actor, &VIEWING_REPORTS).await?;
     let limit = usize::from(page_size.get());
     let mut cases =
         repository::list_cases(db, filter, before, i64::from(page_size.get()) + 1).await?;
@@ -185,9 +188,9 @@ pub(crate) async fn show_case(
     actor: IdentityId,
     case_reference: &str,
 ) -> Result<CaseDetail, ReportError> {
-    authorize(db, actor, &REPORT_PERMISSION).await?;
+    authorize_platform(db, actor, &VIEWING_REPORTS).await?;
     let mut transaction = db.begin().await?;
-    authorize_in_transaction(&mut transaction, actor, &REPORT_PERMISSION).await?;
+    authorize_platform_in_transaction(&mut transaction, actor, &VIEWING_REPORTS).await?;
     let case = repository::find_case(&mut *transaction, case_reference)
         .await?
         .ok_or(ReportError::NotFound)?;
@@ -258,9 +261,9 @@ pub(crate) async fn add_event(
     case_reference: &str,
     request: &EventRequest,
 ) -> Result<(CaseView, EventView), ReportError> {
-    authorize(db, actor, &REPORT_PERMISSION).await?;
+    authorize_platform(db, actor, &RESOLVING_REPORTS).await?;
     let mut transaction = db.begin().await?;
-    authorize_in_transaction(&mut transaction, actor, &REPORT_PERMISSION).await?;
+    authorize_platform_in_transaction(&mut transaction, actor, &RESOLVING_REPORTS).await?;
     let case = repository::lock_case(&mut transaction, case_reference)
         .await?
         .ok_or(ReportError::NotFound)?;
@@ -341,7 +344,7 @@ async fn find_assignee(
     let assignee = find_verified_user_by_username(&mut *transaction, username)
         .await?
         .ok_or(ReportError::InvalidAssignee)?;
-    authorize_in_transaction(transaction, assignee, &REPORT_PERMISSION)
+    authorize_platform_in_transaction(transaction, assignee, &RESOLVING_REPORTS)
         .await
         .map_err(|error| match error {
             RoleError::PermissionDenied => ReportError::InvalidAssignee,
@@ -483,9 +486,9 @@ pub(crate) async fn delete_case_file(
     actor: IdentityId,
     case_reference: &str,
 ) -> Result<(), ReportError> {
-    authorize(db, actor, &REPORT_PERMISSION).await?;
+    authorize_platform(db, actor, &RESOLVING_REPORTS).await?;
     let mut transaction = db.begin().await?;
-    authorize_in_transaction(&mut transaction, actor, &REPORT_PERMISSION).await?;
+    authorize_platform_in_transaction(&mut transaction, actor, &RESOLVING_REPORTS).await?;
     let case = repository::lock_case(&mut transaction, case_reference)
         .await?
         .ok_or(ReportError::NotFound)?;

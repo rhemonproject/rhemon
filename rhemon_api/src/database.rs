@@ -17,7 +17,7 @@ pub use migration_state::{
 };
 pub use roles::{
     RoleAssessment, RoleConcern, RuntimeRoleError, assess_current_role, assess_role,
-    grant_runtime_privileges,
+    find_excess_table_privileges, grant_runtime_privileges,
 };
 
 static MIGRATOR: Migrator = sqlx::migrate!("../migrations");

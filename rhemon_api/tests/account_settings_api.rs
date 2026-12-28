@@ -1226,7 +1226,7 @@ async fn derives_the_bot_badge_for_bot_identities(pool: PgPool) {
 async fn badges_grant_no_permissions_or_access_to_other_accounts(pool: PgPool) {
     let app = TestApp::new(pool);
     let jane = app.register_verified("jane", "jane@example.com").await;
-    app.register_verified("john", "john@example.com").await;
+    let john = app.register_verified("john", "john@example.com").await;
     for badge in Badge::ALL.into_iter().filter(|badge| badge.is_awardable()) {
         app.award(jane, badge).await.unwrap();
     }
@@ -1251,12 +1251,12 @@ async fn badges_grant_no_permissions_or_access_to_other_accounts(pool: PgPool) {
         .await;
     let account = app.get("/api/v1/account", &jane_session).await;
     let permissions = app.get("/api/v1/account/permissions", &jane_session).await;
-    let create_role = app
+    let restrict_john = app
         .mutate(
             Method::POST,
-            "/api/v1/roles",
+            &format!("/api/v1/identities/{}/restrictions", john.as_uuid()),
             &jane_session,
-            Some(&json!({ "name": "Badge holders" })),
+            Some(&json!({ "reason": "Repeated vandalism", "internal_note": null, "expires_at": null })),
         )
         .await;
 
@@ -1271,7 +1271,7 @@ async fn badges_grant_no_permissions_or_access_to_other_accounts(pool: PgPool) {
             "{path}"
         );
     }
-    assert_eq!(create_role.status, StatusCode::FORBIDDEN);
+    assert_eq!(restrict_john.status, StatusCode::FORBIDDEN);
     assert_eq!(
         app.get("/api/v1/account", &john_session).await.status,
         StatusCode::OK

@@ -8,7 +8,7 @@ use super::{
     ArticleLookup, ArticleProtected, ArticleTitle, ArticleTitleError, EditArticleError,
     Publication, PublishedRevision, PublishingAllowanceError, PublishingLimitExceeded,
     PublishingLimits, RevisionId, RevisionSummary,
-    limits::reserve_publication,
+    limits::{RESTORING, reserve_publication},
     previews::record_article_preview,
     protections::require_editable,
     redaction_guard::{
@@ -18,7 +18,7 @@ use super::{
     service::{StoredDocumentError, encoded_size, parse_stored_document},
 };
 use crate::{
-    accounts::{AccountRestricted, IdentityId},
+    accounts::{AccountRestricted, ContributionRefused, IdentityId},
     licences::{LicenceConsentError, LicenceReference, require_article_consent},
     media::{
         MediaId, MediaReferenceError, RestoredMediaError, attach_restored_revision_media,
@@ -66,6 +66,8 @@ pub enum RestoreRevisionError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
+    #[error(transparent)]
     ArticleProtected(#[from] ArticleProtected),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
@@ -103,6 +105,7 @@ impl From<PublishingAllowanceError> for RestoreRevisionError {
         match error {
             PublishingAllowanceError::LimitExceeded(exceeded) => Self::LimitExceeded(exceeded),
             PublishingAllowanceError::AccountRestricted(restricted) => restricted.into(),
+            PublishingAllowanceError::ContributionRefused(refused) => refused.into(),
             PublishingAllowanceError::Database(error) => Self::Database(error),
         }
     }
@@ -211,6 +214,7 @@ pub async fn restore_revision(
         &mut transaction,
         author,
         Publication::Revision,
+        RESTORING,
         expected_size,
         limits,
     )

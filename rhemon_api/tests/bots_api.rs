@@ -286,7 +286,7 @@ async fn hides_foreign_bots_from_owner_endpoints(pool: PgPool) {
     let jane = app.sign_in("jane").await;
     let mallory = app.sign_in("mallory").await;
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["bots.manage"]).await;
+    app.grant_role(&mona, "platform_moderator").await;
     let bot = new_bot(&app, &jane, "typobot").await;
     let path = format!("/api/v1/bots/{bot}");
 
@@ -337,7 +337,7 @@ async fn names_moderators_only_to_the_moderation_team(pool: PgPool) {
     let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["bots.manage"]).await;
+    app.grant_role(&mona, "platform_moderator").await;
     let bot = new_bot(&app, &jane, "typobot").await;
     sqlx::query(
         "INSERT INTO bot_capability_grants (id, bot_id, capability, granted_by)

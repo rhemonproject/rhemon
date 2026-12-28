@@ -501,7 +501,7 @@ impl TestMedia {
 
 async fn insert_owner(pool: &PgPool) -> IdentityId {
     let id = IdentityId::generate();
-    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'bot', 'jane')")
+    sqlx::query("WITH identity AS (INSERT INTO identities (id, kind, username) VALUES ($1, 'user', 'jane') RETURNING id) INSERT INTO users (id) SELECT id FROM identity")
         .bind(id)
         .execute(pool)
         .await

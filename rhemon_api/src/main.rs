@@ -24,7 +24,11 @@ use rhemon_api::{
     instance::awaits_admission,
     mail::{Mailer, MailerSetupError},
     media::{self, MediaState, MediaStorage, StorageSetupError},
-    permissions::{GrantAdministratorError, grant_administrator},
+    permissions::{
+        AdministratorGrant, GrantAdministratorError, OwnerInspection, OwnershipError,
+        PreviousOwnerRole, grant_administrator, inspect_owner_candidate, set_platform_owner,
+        show_platform_owner,
+    },
     redactions::{
         CaseCheckError, InitRegisterError, OutstandingRemovalsError, QueueRemovalsError,
         RedactionRegister, RegisterCheckError, RegisterMismatch, RegisterSetupError, ReplayError,
@@ -38,11 +42,14 @@ use rhemon_api::{
 };
 use sqlx::migrate::MigrateError;
 use tokio::net::TcpListener;
+use uuid::Uuid;
 
 const FAILURE_SHUTDOWN_GRACE: Duration = Duration::from_secs(30);
 const FAILURE_EXIT_CODE: i32 = 1;
 
-const USAGE: &str = "usage: rhemon_api [migrate | grant-administrator <username> | \
+const USAGE: &str = "usage: rhemon_api [migrate | show-platform-owner | \
+    set-platform-owner <username> [--confirm <identity-id> [--previous-owner admin|member]] | \
+    grant-administrator <username> | \
     verify-account <username> | issue-password-reset <username> | \
     rebuild-search-index | rebuild-article-previews | init-redaction-register [--actor <username>] [--no-previous-register] | \
     reapply-redactions --actor <username> | check-redaction-case <case_reference> | \
@@ -57,6 +64,12 @@ enum Command {
     Migrate,
     GrantAdministrator {
         username: String,
+    },
+    ShowPlatformOwner,
+    SetPlatformOwner {
+        username: String,
+        confirmation: Option<Uuid>,
+        previous_owner_role: Option<PreviousOwnerRole>,
     },
     VerifyAccount {
         username: String,
@@ -97,6 +110,10 @@ impl Command {
                 })
             }
             [command] if command == "migrate" => Some(Self::Migrate),
+            [command] if command == "show-platform-owner" => Some(Self::ShowPlatformOwner),
+            [command, username, options @ ..] if command == "set-platform-owner" => {
+                Self::parse_owner_options(username, options)
+            }
             [command] if command == "rebuild-search-index" => Some(Self::RebuildSearchIndex),
             [command] if command == "rebuild-article-previews" => {
                 Some(Self::RebuildArticlePreviews)
@@ -119,6 +136,31 @@ impl Command {
             }
             _ => None,
         }
+    }
+
+    fn parse_owner_options(username: &str, options: &[String]) -> Option<Self> {
+        let mut confirmation = None;
+        let mut previous_owner_role = None;
+        let mut remaining = options.iter();
+        while let Some(option) = remaining.next() {
+            match option.as_str() {
+                "--confirm" if confirmation.is_none() => {
+                    confirmation = Some(Uuid::try_parse(remaining.next()?).ok()?);
+                }
+                "--previous-owner" if previous_owner_role.is_none() => {
+                    previous_owner_role = Some(PreviousOwnerRole::parse(remaining.next()?)?);
+                }
+                _ => return None,
+            }
+        }
+        if confirmation.is_none() && previous_owner_role.is_some() {
+            return None;
+        }
+        Some(Self::SetPlatformOwner {
+            username: username.to_owned(),
+            confirmation,
+            previous_owner_role,
+        })
     }
 
     fn parse_init_options(options: &[String]) -> Option<Self> {
@@ -181,6 +223,12 @@ async fn main() -> ExitCode {
         Command::GrantAdministrator { username } => {
             run_grant_administrator(config, &username).await
         }
+        Command::ShowPlatformOwner => run_show_platform_owner(config).await,
+        Command::SetPlatformOwner {
+            username,
+            confirmation,
+            previous_owner_role,
+        } => run_set_platform_owner(config, &username, confirmation, previous_owner_role).await,
         Command::VerifyAccount { username } => run_verify_account(config, &username).await,
         Command::IssuePasswordReset { username } => {
             run_issue_password_reset(config, &username).await
@@ -226,6 +274,13 @@ enum StartupError {
          runtime role and run `rhemon_api migrate` with the owner role"
     )]
     UnrestrictedRuntimeRole(String),
+    #[error(
+        "the database role holds table privileges the API must not have ({0}); run \
+         `rhemon_api migrate` with RHEMON_DATABASE_RUNTIME_ROLE set to this role"
+    )]
+    ExcessTablePrivileges(String),
+    #[error("failed to inspect the table privileges of the database role: {0}")]
+    TablePrivilegeInspection(#[source] sqlx::Error),
     #[error("failed to inspect the database role: {0}")]
     RoleInspection(#[source] sqlx::Error),
     #[error("{0}; run `rhemon_api migrate` with the owner role before starting")]
@@ -273,6 +328,8 @@ enum StartupError {
     Bind(#[source] io::Error),
     #[error("failed to grant the administrator role: {0}")]
     GrantAdministrator(#[source] GrantAdministratorError),
+    #[error("failed to set the platform owner: {0}")]
+    PlatformOwner(#[source] OwnershipError),
     #[error("{0}")]
     Instance(#[source] InstanceCommandError),
 }
@@ -312,6 +369,16 @@ async fn verify_runtime_database(
             return Err(StartupError::UnrestrictedRuntimeRole(concerns));
         }
         tracing::warn!(%concerns, "the database role has more privileges than the API needs");
+    }
+    let excess = database::find_excess_table_privileges(db)
+        .await
+        .map_err(StartupError::TablePrivilegeInspection)?;
+    if !excess.is_empty() {
+        let excess = excess.join(", ");
+        if !local_development {
+            return Err(StartupError::ExcessTablePrivileges(excess));
+        }
+        tracing::warn!(%excess, "the database role holds table privileges the API must not have");
     }
     if let Err(error) = database::verify_migrations_applied(db).await {
         if !local_development {
@@ -357,6 +424,106 @@ async fn migrate_and_grant(
     Ok(())
 }
 
+async fn run_show_platform_owner(config: Config) -> Result<(), StartupError> {
+    let db = connect(&config).await?;
+    let owner = show_platform_owner(&db).await;
+    db.close().await;
+    match owner.map_err(|error| StartupError::PlatformOwner(error.into()))? {
+        Some(username) => println!("platform owner: {username}"),
+        None => {
+            println!("no platform owner is set; run `rhemon_api set-platform-owner <username>`")
+        }
+    }
+    Ok(())
+}
+
+async fn run_set_platform_owner(
+    config: Config,
+    username: &str,
+    confirmation: Option<Uuid>,
+    previous_owner_role: Option<PreviousOwnerRole>,
+) -> Result<(), StartupError> {
+    let url = config
+        .database
+        .migration_url()
+        .map_err(StartupError::Configuration)?;
+    let db = database::connect_url(&config.database, url)
+        .await
+        .map_err(StartupError::DatabaseConnection)?;
+    let result = match confirmation {
+        None => inspect_owner_candidate(&db, username)
+            .await
+            .map(|inspection| print_owner_candidate(username, &inspection)),
+        Some(confirmation) => set_platform_owner(&db, username, confirmation, previous_owner_role)
+            .await
+            .map(|transfer| {
+                println!("{username} is now the platform owner");
+                if transfer.previous_owner.is_some() {
+                    println!(
+                        "the previous owner keeps the {} role",
+                        match previous_owner_role {
+                            Some(PreviousOwnerRole::PlatformAdmin) => "platform_admin",
+                            _ => "member",
+                        }
+                    );
+                } else if previous_owner_role.is_some() {
+                    println!("--previous-owner was ignored because there was no owner");
+                }
+                if transfer.ended_restriction.is_some() {
+                    println!("the active restriction of the account was ended");
+                }
+                if transfer.admission_created {
+                    println!("the account was admitted to the private instance");
+                }
+                if transfer.removed_platform_admin {
+                    println!("the platform_admin role of the account was replaced by ownership");
+                }
+                if transfer.removed_role_grants > 0 {
+                    println!(
+                        "{} further roles of the account were replaced by ownership",
+                        transfer.removed_role_grants
+                    );
+                }
+                if transfer.removed_previous_owner_grants > 0 {
+                    println!(
+                        "{} roles of the previous owner were removed",
+                        transfer.removed_previous_owner_grants
+                    );
+                }
+            }),
+    };
+    db.close().await;
+    result.map_err(StartupError::PlatformOwner)
+}
+
+fn print_owner_candidate(username: &str, inspection: &OwnerInspection) {
+    let candidate = &inspection.candidate;
+    println!("account:        {username}");
+    println!("identity id:    {}", candidate.identity_id);
+    println!("kind:           {}", candidate.kind);
+    println!("registered at:  {}", candidate.registered_at);
+    println!("verified:       {}", candidate.verified);
+    println!("restricted:     {}", candidate.restricted);
+    println!(
+        "current owner:  {}",
+        inspection.current_owner.as_deref().unwrap_or("none")
+    );
+    if candidate.owner {
+        println!("the account is already the platform owner; nothing to do");
+        return;
+    }
+    let previous_owner = if inspection.current_owner.is_some() {
+        " --previous-owner admin|member"
+    } else {
+        ""
+    };
+    println!(
+        "nothing was changed; to transfer ownership run \
+         `rhemon_api set-platform-owner {username} --confirm {}{previous_owner}`",
+        candidate.identity_id
+    );
+}
+
 async fn run_grant_administrator(config: Config, username: &str) -> Result<(), StartupError> {
     let db = connect(&config).await?;
     let granted = grant_administrator(&db, username).await;
@@ -367,28 +534,15 @@ async fn run_grant_administrator(config: Config, username: &str) -> Result<(), S
     db.close().await;
     let grant = granted.map_err(StartupError::GrantAdministrator)?;
 
-    let added: Vec<&str> = grant
-        .added_permissions
-        .iter()
-        .map(|permission| permission.key())
-        .collect();
     println!(
-        "the account holds the Administrator role ({}); role {}, permissions added: {}",
-        if grant.newly_assigned {
-            "newly assigned"
-        } else {
-            "already assigned"
-        },
-        if grant.role_created {
-            "created"
-        } else {
-            "already existed"
-        },
-        if added.is_empty() {
-            "none".to_owned()
-        } else {
-            added.join(", ")
-        },
+        "{}",
+        match grant {
+            AdministratorGrant::NewlyAssigned => "the account now holds the platform_admin role",
+            AdministratorGrant::AlreadyAssigned =>
+                "the account already holds the platform_admin role",
+            AdministratorGrant::PlatformOwner =>
+                "the account is the platform owner and already holds every permission",
+        }
     );
     match awaits_admission {
         Ok(true) => println!(
@@ -775,6 +929,64 @@ mod tests {
         assert!(Command::parse(&arguments(&["grant-administrator"])).is_none());
         assert!(Command::parse(&arguments(&["grant-administrator", "alice", "bob"])).is_none());
         assert!(Command::parse(&arguments(&["serve"])).is_none());
+        assert!(matches!(
+            Command::parse(&arguments(&["show-platform-owner"])),
+            Some(Command::ShowPlatformOwner)
+        ));
+        assert!(matches!(
+            Command::parse(&arguments(&["set-platform-owner", "alice"])),
+            Some(Command::SetPlatformOwner { username, confirmation: None, previous_owner_role: None })
+                if username == "alice"
+        ));
+        let confirmation = "019b0000-0000-7000-8000-000000000001";
+        assert!(matches!(
+            Command::parse(&arguments(&[
+                "set-platform-owner",
+                "alice",
+                "--confirm",
+                confirmation,
+                "--previous-owner",
+                "admin"
+            ])),
+            Some(Command::SetPlatformOwner {
+                confirmation: Some(_),
+                previous_owner_role: Some(PreviousOwnerRole::PlatformAdmin),
+                ..
+            })
+        ));
+        assert!(Command::parse(&arguments(&["set-platform-owner"])).is_none());
+        assert!(
+            Command::parse(&arguments(&["set-platform-owner", "alice", "--confirm"])).is_none()
+        );
+        assert!(
+            Command::parse(&arguments(&[
+                "set-platform-owner",
+                "alice",
+                "--confirm",
+                "alice"
+            ]))
+            .is_none()
+        );
+        assert!(
+            Command::parse(&arguments(&[
+                "set-platform-owner",
+                "alice",
+                "--previous-owner",
+                "admin"
+            ]))
+            .is_none()
+        );
+        assert!(
+            Command::parse(&arguments(&[
+                "set-platform-owner",
+                "alice",
+                "--confirm",
+                confirmation,
+                "--previous-owner",
+                "owner"
+            ]))
+            .is_none()
+        );
         assert!(matches!(
             Command::parse(&arguments(&["init-redaction-register", "--actor", "ops"])),
             Some(Command::InitRedactionRegister { actor: Some(actor), no_previous_register: false }) if actor == "ops"

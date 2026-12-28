@@ -50,7 +50,40 @@ fn notice(expires_at: Option<&str>) -> Value {
 async fn administrator(app: &TestApp, username: &str) -> Session {
     let session = app.sign_in(username).await;
     grant_administrator(&app.pool, username).await.unwrap();
+    app.ensure_platform_owner().await;
     session
+}
+
+async fn moderator(app: &TestApp, username: &str) -> Session {
+    let session = app.sign_in(username).await;
+    app.grant_role(&session, "platform_moderator").await;
+    session
+}
+
+async fn timestamp_in_days(app: &TestApp, days: i32) -> String {
+    sqlx::query_scalar(
+        "SELECT to_char((now() + make_interval(days => $1)) AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')",
+    )
+    .bind(days)
+    .fetch_one(&app.pool)
+    .await
+    .unwrap()
+}
+
+async fn restrict_until(
+    app: &TestApp,
+    actor: &Session,
+    target: &Session,
+    expires_at: Option<&str>,
+) -> ApiResponse {
+    app.write(
+        Method::POST,
+        &restrictions_of(target),
+        actor,
+        notice(expires_at),
+    )
+    .await
 }
 
 async fn restrict(app: &TestApp, actor: &Session, target: &Session) -> ApiResponse {
@@ -125,7 +158,7 @@ async fn permissions_of(app: &TestApp, session: &Session) -> Value {
 async fn restricts_an_account_and_lifts_the_restriction(pool: PgPool) {
     let app = TestApp::new(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["accounts.restrict"]).await;
+    app.grant_role(&mona, "platform_admin").await;
     let jane = app.sign_in("jane").await;
 
     let created = restrict(&app, &mona, &jane)
@@ -219,7 +252,6 @@ async fn rejects_every_contribution_of_a_restricted_account(pool: PgPool) {
     let article = format!("/api/v1/articles/{id}");
     let media = format!("/api/v1/media/{id}");
     let comment = format!("/api/v1/comments/{id}");
-    let role = format!("/api/v1/roles/{id}");
     let assignment = format!("/api/v1/identities/{id}/roles/{id}");
     let endpoints = [
         (Method::PUT, "/api/v1/account/badges/featured".to_owned()),
@@ -248,11 +280,6 @@ async fn rejects_every_contribution_of_a_restricted_account(pool: PgPool) {
         (Method::POST, format!("{media}/release")),
         (Method::DELETE, format!("{media}/release")),
         (Method::POST, format!("{media}/removal")),
-        (Method::POST, "/api/v1/roles".to_owned()),
-        (Method::PATCH, role.clone()),
-        (Method::DELETE, role.clone()),
-        (Method::PUT, format!("{role}/permissions/roles.manage")),
-        (Method::DELETE, format!("{role}/permissions/roles.manage")),
         (Method::PUT, assignment.clone()),
         (Method::DELETE, assignment),
         (Method::POST, "/api/v1/redactions".to_owned()),
@@ -496,7 +523,7 @@ async fn rejects_contributions_that_started_before_the_restriction(pool: PgPool)
 async fn waits_for_a_publication_that_started_before_the_restriction(pool: PgPool) {
     let app = TestApp::new(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["accounts.restrict"]).await;
+    app.grant_role(&mona, "platform_admin").await;
     let jane = app.sign_in("jane").await;
     let change = app.prepare_change(&jane, "publish").await;
     let mut blocking = app.pool.begin().await.unwrap();
@@ -524,7 +551,7 @@ async fn waits_for_a_publication_that_started_before_the_restriction(pool: PgPoo
 async fn validates_restrictions(pool: PgPool) {
     let app = TestApp::new(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["accounts.restrict"]).await;
+    app.grant_role(&mona, "platform_admin").await;
     let jane = app.sign_in("jane").await;
     let path = restrictions_of(&jane);
 
@@ -589,7 +616,7 @@ async fn make_unverified(app: &TestApp, session: &Session) {
 async fn restricts_only_verified_accounts_and_bots(pool: PgPool) {
     let app = TestApp::new(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["accounts.restrict"]).await;
+    app.grant_role(&mona, "platform_admin").await;
     let jane = app.sign_in("jane").await;
     make_unverified(&app, &jane).await;
     let bot = Uuid::now_v7();
@@ -630,7 +657,7 @@ async fn restricts_only_verified_accounts_and_bots(pool: PgPool) {
 async fn requires_the_permission_for_every_operation(pool: PgPool) {
     let app = TestApp::new(pool);
     let jane = app.sign_in("jane").await;
-    app.hold(&jane, &["reports.manage", "roles.assign"]).await;
+    app.grant_role(&jane, "community_admin").await;
     let john = app.sign_in("john").await;
     let restriction = insert_restriction(&app, &john, false).await;
     let path = restrictions_of(&john);
@@ -653,52 +680,115 @@ async fn requires_the_permission_for_every_operation(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn protects_accounts_with_permissions_the_caller_lacks(pool: PgPool) {
+async fn restricts_only_accounts_of_a_lower_rank(pool: PgPool) {
     let app = TestApp::new(pool);
-    let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["accounts.restrict", "roles.assign"])
-        .await;
-    let peer = app.sign_in("peer").await;
-    let peer_role = app.hold(&peer, &["roles.assign"]).await;
-    let stronger = app.sign_in("stronger").await;
-    app.hold(&stronger, &["media.remove"]).await;
-    let harmless_role = app.hold(&stronger, &["roles.assign"]).await;
-    let unknown = app.sign_in("unknown").await;
-    app.hold(&unknown, &["articles.retired"]).await;
+    let mona = administrator(&app, "mona").await;
+    let peer = administrator(&app, "peer").await;
+    let lower = moderator(&app, "lower").await;
+    let owner = app.sign_in("owner").await;
+    app.make_platform_owner(&owner).await;
 
-    restrict(&app, &mona, &peer)
+    restrict(&app, &mona, &lower)
         .await
         .expect(StatusCode::CREATED);
-    for target in [&stronger, &unknown] {
-        restrict(&app, &mona, target)
-            .await
-            .expect_error(StatusCode::FORBIDDEN, "permission_denied");
-    }
+    let refused = restrict(&app, &mona, &peer)
+        .await
+        .expect_error(StatusCode::FORBIDDEN, "permission_denied");
+    assert_eq!(refused.body["error"]["details"]["reason"], "target_rank");
+    restrict(&app, &mona, &owner)
+        .await
+        .expect_error(StatusCode::FORBIDDEN, "owner_protected");
+    restrict(&app, &lower, &mona)
+        .await
+        .expect_error(StatusCode::FORBIDDEN, "account_restricted");
 
-    let restriction = insert_restriction(&app, &stronger, false).await;
+    let restriction = insert_restriction(&app, &peer, false).await;
     lift(&app, &mona, restriction)
         .await
         .expect_error(StatusCode::FORBIDDEN, "permission_denied");
-    for (target, role, status) in [
-        (&stronger, harmless_role, StatusCode::FORBIDDEN),
-        (&peer, peer_role, StatusCode::NO_CONTENT),
-    ] {
-        app.write(
-            Method::DELETE,
-            &format!("/api/v1/identities/{}/roles/{role}", target.id()),
-            &mona,
-            Value::Null,
-        )
+    let listed = app
+        .read(&restrictions_of(&peer), Some(&mona))
         .await
-        .expect(status);
+        .expect(StatusCode::OK);
+    assert_eq!(listed.body["restrictions"][0]["liftable"], false);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn limits_moderators_to_short_restrictions(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let mona = moderator(&app, "mona").await;
+    let alice = administrator(&app, "alice").await;
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let within = timestamp_in_days(&app, 29).await;
+    let beyond = timestamp_in_days(&app, 31).await;
+
+    for expires_at in [None, Some(beyond.as_str())] {
+        let refused = restrict_until(&app, &mona, &jane, expires_at)
+            .await
+            .expect_error(StatusCode::FORBIDDEN, "restriction_exceeds_authority");
+        assert_eq!(refused.body["error"]["details"], json!({ "max_days": 30 }));
     }
+    assert_eq!(
+        app.read(OWN_RESTRICTION, Some(&jane)).await.body,
+        json!({ "restriction": null })
+    );
+    let short = restriction_id(
+        &restrict_until(&app, &mona, &jane, Some(&within))
+            .await
+            .expect(StatusCode::CREATED),
+    );
+    let long = restriction_id(
+        &restrict_until(&app, &alice, &john, None)
+            .await
+            .expect(StatusCode::CREATED),
+    );
+
+    let listed = app
+        .read("/api/v1/restrictions", Some(&mona))
+        .await
+        .expect(StatusCode::OK);
+    let liftable: Vec<(Uuid, bool)> = listed.body["restrictions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| (parse_id(&entry["id"]), entry["liftable"].as_bool().unwrap()))
+        .collect();
+    assert_eq!(liftable, [(long, false), (short, true)]);
+
+    lift(&app, &mona, long)
+        .await
+        .expect_error(StatusCode::FORBIDDEN, "restriction_exceeds_authority");
+    lift(&app, &mona, short).await.expect(StatusCode::OK);
+    lift(&app, &alice, long).await.expect(StatusCode::OK);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn requires_a_platform_owner_for_changes(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let alice = app.sign_in("alice").await;
+    grant_administrator(&app.pool, "alice").await.unwrap();
+    let jane = app.sign_in("jane").await;
+    let restriction = insert_restriction(&app, &jane, false).await;
+
+    restrict(&app, &alice, &jane)
+        .await
+        .expect_error(StatusCode::CONFLICT, "platform_owner_missing");
+    lift(&app, &alice, restriction)
+        .await
+        .expect_error(StatusCode::CONFLICT, "platform_owner_missing");
+    app.read(&restrictions_of(&jane), Some(&alice))
+        .await
+        .expect(StatusCode::OK);
 }
 
 #[sqlx::test(migrations = "../migrations")]
 async fn suspends_the_permissions_of_restricted_accounts(pool: PgPool) {
     let app = TestApp::new(pool);
-    let alice = administrator(&app, "alice").await;
+    let alice = app.sign_in("alice").await;
+    app.make_platform_owner(&alice).await;
     let bob = administrator(&app, "bob").await;
+    let before = permissions_of(&app, &bob).await;
     let created = restrict(&app, &alice, &bob)
         .await
         .expect(StatusCode::CREATED);
@@ -709,7 +799,8 @@ async fn suspends_the_permissions_of_restricted_accounts(pool: PgPool) {
         .await
         .expect(StatusCode::OK);
     assert_eq!(held.body["permissions"], json!([]));
-    assert_eq!(held.body["roles"][0]["name"], "Administrator");
+    assert_eq!(held.body["contributions"], json!([]));
+    assert_eq!(held.body["roles"][0]["key"], "platform_admin");
     for path in ["/api/v1/roles", "/api/v1/audit-log", "/api/v1/restrictions"] {
         app.read(path, Some(&bob))
             .await
@@ -720,56 +811,50 @@ async fn suspends_the_permissions_of_restricted_accounts(pool: PgPool) {
         .expect_error(StatusCode::FORBIDDEN, "account_restricted");
 
     lift(&app, &alice, restriction).await.expect(StatusCode::OK);
-    assert_eq!(
-        permissions_of(&app, &bob).await,
-        permissions_of(&app, &alice).await
-    );
+    assert_eq!(permissions_of(&app, &bob).await, before);
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn keeps_an_unrestricted_administrator(pool: PgPool) {
+async fn never_restricts_the_platform_owner(pool: PgPool) {
     let app = TestApp::new(pool);
     let alice = administrator(&app, "alice").await;
-    let bob = administrator(&app, "bob").await;
-    let role: Uuid = sqlx::query_scalar("SELECT id FROM roles WHERE name = 'Administrator'")
-        .fetch_one(&app.pool)
-        .await
-        .unwrap();
-    let created = restrict(&app, &alice, &bob)
-        .await
-        .expect(StatusCode::CREATED);
+    let owner = app.sign_in("owner").await;
+    app.make_platform_owner(&owner).await;
 
-    let own_assignment = format!("/api/v1/identities/{}/roles/{role}", alice.id());
-    app.write(Method::DELETE, &own_assignment, &alice, Value::Null)
+    let audited = app.audit_entries(owner.id()).await.len();
+    restrict(&app, &alice, &owner)
         .await
-        .expect_error(StatusCode::CONFLICT, "last_administrator");
-    lift(&app, &alice, restriction_id(&created))
+        .expect_error(StatusCode::FORBIDDEN, "owner_protected");
+    assert_eq!(app.audit_entries(owner.id()).await.len(), audited);
+    assert!(
+        sqlx::query(
+            "INSERT INTO account_restrictions (id, identity_id, reason, created_by)
+             VALUES (gen_random_uuid(), $1, 'Reason', $2)",
+        )
+        .bind(owner.user_id)
+        .bind(alice.user_id)
+        .execute(&app.pool)
         .await
-        .expect(StatusCode::OK);
-
-    make_unverified(&app, &alice).await;
-    let audited = app.audit_entries(bob.id()).await.len();
-    restrict(&app, &alice, &bob)
-        .await
-        .expect_error(StatusCode::CONFLICT, "last_administrator");
-    assert_eq!(app.audit_entries(bob.id()).await.len(), audited);
+        .is_err()
+    );
     assert_eq!(
-        app.read(OWN_RESTRICTION, Some(&bob)).await.body,
+        app.read(OWN_RESTRICTION, Some(&owner)).await.body,
         json!({ "restriction": null })
     );
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn administrators_cannot_restrict_each_other_at_once(pool: PgPool) {
+async fn administrators_cannot_restrict_each_other(pool: PgPool) {
     let app = TestApp::new(pool);
     let alice = administrator(&app, "alice").await;
     let bob = administrator(&app, "bob").await;
 
     let (first, second) = tokio::join!(restrict(&app, &alice, &bob), restrict(&app, &bob, &alice));
 
-    let mut statuses = [first.status, second.status];
-    statuses.sort();
-    assert_eq!(statuses, [StatusCode::CREATED, StatusCode::FORBIDDEN]);
+    assert_eq!(
+        [first.status, second.status],
+        [StatusCode::FORBIDDEN, StatusCode::FORBIDDEN]
+    );
 }
 
 async fn restriction_states(app: &TestApp, actor: &Session, target: &Session) -> Vec<String> {
@@ -796,15 +881,17 @@ async fn restriction_states(app: &TestApp, actor: &Session, target: &Session) ->
 async fn expired_restrictions_have_no_effect_and_can_be_followed(pool: PgPool) {
     let app = TestApp::new(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["accounts.restrict"]).await;
-    let jane = app.sign_in("jane").await;
-    app.hold(&jane, &["accounts.restrict"]).await;
+    app.grant_role(&mona, "platform_admin").await;
+    let jane = moderator(&app, "jane").await;
     let expired = insert_restriction(&app, &jane, true).await;
 
     app.create_article(&jane, "en").await;
-    assert_eq!(
-        permissions_of(&app, &jane).await,
-        json!(["accounts.restrict"])
+    assert!(
+        permissions_of(&app, &jane)
+            .await
+            .as_array()
+            .unwrap()
+            .contains(&json!("platform.moderation.suspend"))
     );
     assert_eq!(
         app.read(OWN_RESTRICTION, Some(&jane)).await.body,
@@ -828,7 +915,7 @@ async fn expired_restrictions_have_no_effect_and_can_be_followed(pool: PgPool) {
 async fn lists_restrictions_in_pages(pool: PgPool) {
     let app = TestApp::new(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["accounts.restrict"]).await;
+    app.grant_role(&mona, "platform_admin").await;
     let jane = app.sign_in("jane").await;
     let john = app.sign_in("john").await;
     let expired = insert_restriction(&app, &jane, true).await;
@@ -866,7 +953,7 @@ async fn refuses_to_grant_administration_to_restricted_accounts(pool: PgPool) {
         refused,
         GrantAdministratorError::AccountRestricted
     ));
-    let roles: i64 = sqlx::query_scalar("SELECT count(*) FROM roles")
+    let roles: i64 = sqlx::query_scalar("SELECT count(*) FROM role_grants")
         .fetch_one(&app.pool)
         .await
         .unwrap();

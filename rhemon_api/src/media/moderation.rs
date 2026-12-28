@@ -12,7 +12,7 @@ use crate::{
     accounts::IdentityId,
     error::ApiError,
     moderation::{ActorReference, PageRequest},
-    permissions::{Permission, RoleError, authorize},
+    permissions::{PlatformPermission, RoleError, authorize_platform},
 };
 
 const COUNTED_REVISIONS: i64 = 1000;
@@ -106,7 +106,7 @@ pub(super) async fn list_media_for_moderation(
     filter: &ModeratedMediaFilter,
     page: PageRequest,
 ) -> Result<ModeratedMediaPage, ModeratedMediaError> {
-    authorize(db, actor, &[Permission::MediaRemove]).await?;
+    authorize_platform(db, actor, &[PlatformPermission::ContentMediaManage]).await?;
     let mut rows = repository::list_media_for_moderation(
         db,
         filter,

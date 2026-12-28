@@ -8,8 +8,9 @@ use super::repository;
 use crate::{
     accounts::IdentityId,
     articles::ArticleId,
+    articles::repository::find_article_community,
     error::{ApiError, ErrorDetails},
-    permissions::{Permission, holds_permission},
+    permissions::{CommunityPermission, find_authority},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -44,7 +45,7 @@ pub(in crate::articles) async fn require_editable(
     else {
         return Ok(());
     };
-    if holds_permission(connection, actor, Permission::ArticlesEditProtected).await? {
+    if may_edit_protected(connection, article, actor).await? {
         return Ok(());
     }
     Err(ArticleProtected {
@@ -53,13 +54,27 @@ pub(in crate::articles) async fn require_editable(
     .into())
 }
 
+pub(in crate::articles) async fn may_edit_protected(
+    connection: &mut PgConnection,
+    article: ArticleId,
+    actor: IdentityId,
+) -> Result<bool, sqlx::Error> {
+    let Some(community) = find_article_community(&mut *connection, article).await? else {
+        return Ok(false);
+    };
+    let authority = find_authority(connection, actor).await?;
+    Ok(authority.holds_in_community(CommunityPermission::ContentArticleEditProtected, community))
+}
+
 pub(in crate::articles) async fn require_translations_editable(
     connection: &mut PgConnection,
     translation_group: Uuid,
     actor: IdentityId,
 ) -> Result<(), EditArticleError> {
-    match repository::find_protected_translation(&mut *connection, translation_group).await? {
-        Some(article) => require_editable(connection, article, actor).await,
-        None => Ok(()),
+    for article in
+        repository::find_protected_translations(&mut *connection, translation_group).await?
+    {
+        require_editable(connection, article, actor).await?;
     }
+    Ok(())
 }

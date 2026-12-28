@@ -19,9 +19,12 @@ use super::{
     validation::check_release_requirements,
 };
 use crate::{
-    accounts::IdentityId,
+    accounts::{ContributionError, IdentityId, require_contribution},
     audit::{AuditEvent, record_audit_event},
-    permissions::{Permission, RoleError, authorize, authorize_in_transaction},
+    permissions::{
+        Contribution, PlatformPermission, RoleError, authorize_platform,
+        authorize_platform_in_transaction,
+    },
     redactions::is_redaction_case_reference,
 };
 
@@ -45,6 +48,8 @@ pub enum UploadMediaError {
     Expired,
     #[error(transparent)]
     Storage(#[from] StorageError),
+    #[error(transparent)]
+    Contribution(#[from] ContributionError),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -93,6 +98,8 @@ pub enum ReleaseMediaError {
     Published,
     #[error(transparent)]
     Requirement(#[from] ReleaseRequirementError),
+    #[error(transparent)]
+    Contribution(#[from] ContributionError),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -187,6 +194,7 @@ async fn reserve_upload(
     let settings = &media.settings;
     let mut transaction = db.begin().await?;
     repository::lock_owner_uploads(&mut transaction, owner).await?;
+    require_contribution(&mut transaction, owner, &[Contribution::MediaUpload]).await?;
     let usage =
         repository::find_upload_usage(&mut transaction, owner, settings.stale_upload_age()).await?;
     if usage.active_uploads >= i64::from(settings.account_upload_concurrency) {
@@ -422,6 +430,7 @@ pub async fn release_media(
     owner: IdentityId,
 ) -> Result<Media, ReleaseMediaError> {
     let mut transaction = db.begin().await?;
+    require_contribution(&mut transaction, owner, &[Contribution::MediaUpload]).await?;
     let candidate = repository::lock_release_candidate(&mut transaction, id, owner)
         .await?
         .ok_or(ReleaseMediaError::NotFound)?;
@@ -482,12 +491,17 @@ pub async fn remove_media(
     reason: RemovalReason,
     case_reference: Option<&str>,
 ) -> Result<(), RemoveMediaError> {
-    authorize(db, actor, &[Permission::MediaRemove]).await?;
+    authorize_platform(db, actor, &[PlatformPermission::ContentMediaManage]).await?;
     if !case_reference.is_none_or(is_redaction_case_reference) {
         return Err(RemoveMediaError::InvalidCaseReference);
     }
     let mut transaction = db.begin().await?;
-    authorize_in_transaction(&mut transaction, actor, &[Permission::MediaRemove]).await?;
+    authorize_platform_in_transaction(
+        &mut transaction,
+        actor,
+        &[PlatformPermission::ContentMediaManage],
+    )
+    .await?;
     remove_media_in_transaction(&mut transaction, actor, id, reason, case_reference).await?;
     transaction.commit().await?;
     Ok(())

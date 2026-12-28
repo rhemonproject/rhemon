@@ -10,13 +10,13 @@ use uuid::Uuid;
 
 use super::service::{RevertPreview, load_documents};
 use crate::{
-    accounts::{AccountRestricted, IdentityId},
+    accounts::{AccountRestricted, ContributionRefused, IdentityId},
     articles::{
         ArticleId, ArticleLookup, ArticleProtected, ArticleReference, ArticleTitle,
         ArticleTitleError, EditArticleError, FindArticleError, Publication, PublishedRevision,
         PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits, RevisionId,
         RevisionSummary, StoredDocumentError,
-        limits::reserve_publication,
+        limits::{RESTORING, reserve_publication},
         previews::record_article_preview,
         protections::require_editable,
         redaction_guard::{RedactionGuardError, check_redactions, reject_redacted_title},
@@ -74,6 +74,8 @@ pub enum RevertChangesError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
+    #[error(transparent)]
     ArticleProtected(#[from] ArticleProtected),
     #[error(transparent)]
     Busy(#[from] DocumentReadsBusy),
@@ -115,6 +117,7 @@ impl From<PublishingAllowanceError> for RevertChangesError {
         match error {
             PublishingAllowanceError::LimitExceeded(exceeded) => Self::LimitExceeded(exceeded),
             PublishingAllowanceError::AccountRestricted(restricted) => restricted.into(),
+            PublishingAllowanceError::ContributionRefused(refused) => refused.into(),
             PublishingAllowanceError::Database(error) => Self::Database(error),
         }
     }
@@ -325,6 +328,7 @@ pub async fn publish_revert(
         &mut transaction,
         author,
         Publication::Revision,
+        RESTORING,
         encoded_size(&encoded),
         limits,
     )

@@ -1570,7 +1570,7 @@ async fn rejects_removals_after_a_concurrent_permission_revocation(pool: PgPool)
         .execute(&mut *revocation)
         .await
         .unwrap();
-    sqlx::query("DELETE FROM role_assignments WHERE identity_id = $1")
+    sqlx::query("DELETE FROM role_grants WHERE identity_id = $1")
         .bind(mona.user_id.as_uuid())
         .execute(&mut *revocation)
         .await

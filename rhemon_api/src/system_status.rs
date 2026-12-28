@@ -13,7 +13,7 @@ use crate::{
     error::ApiError,
     media::{media_deletion_backlog, media_processing_backlog},
     moderation::utc_timestamp,
-    permissions::{Permission, authorize},
+    permissions::{PlatformPermission, authorize_platform},
     queues::{QueueBacklog, QueueState},
     redactions::{has_outstanding_entries, register_backlog},
     state::AppState,
@@ -110,7 +110,12 @@ async fn read_system_status(
     state: &AppState,
     viewer: IdentityId,
 ) -> Result<SystemStatus, ApiError> {
-    authorize(&state.db, viewer, &[Permission::SystemView]).await?;
+    authorize_platform(
+        &state.db,
+        viewer,
+        &[PlatformPermission::PlatformSettingsView],
+    )
+    .await?;
     let db = &state.db;
     let checked_at = read_database_clock(db).await?;
     let (email_verification, password_reset) = if state.auth.delivers_email() {

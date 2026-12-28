@@ -7,7 +7,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{catalog::Permission, service::authorize};
+use super::{catalog::PlatformPermission, service::authorize_platform};
 use crate::{
     accounts::{CurrentSession, private_json},
     audit::{
@@ -76,7 +76,12 @@ pub(super) async fn show_audit_log(
     CurrentSession(session): CurrentSession,
     query: Result<Query<AuditLogQuery>, QueryRejection>,
 ) -> Result<Response, ApiError> {
-    authorize(&state.db, session.user_id, &[Permission::AuditLogRead]).await?;
+    authorize_platform(
+        &state.db,
+        session.user_id,
+        &[PlatformPermission::PlatformAuditView],
+    )
+    .await?;
     let invalid_query = || {
         ApiError::invalid_request(
             "invalid_query",

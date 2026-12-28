@@ -118,6 +118,46 @@ pub async fn assess_current_role(pool: &PgPool) -> Result<RoleAssessment, sqlx::
         }))
 }
 
+const OWNER_ONLY_TABLES: [&str; 2] = [
+    "public.platform_ownership",
+    "public.platform_ownership_changes",
+];
+const RETIRED_TABLES: [&str; 3] = [
+    "public.roles",
+    "public.role_permissions",
+    "public.role_assignments",
+];
+
+pub async fn find_excess_table_privileges(pool: &PgPool) -> Result<Vec<String>, sqlx::Error> {
+    let mut excess = Vec::new();
+    for table in OWNER_ONLY_TABLES {
+        if holds_table_privilege(pool, table, "INSERT, UPDATE, DELETE, TRUNCATE").await? {
+            excess.push(format!("may change {table}"));
+        }
+    }
+    for table in RETIRED_TABLES {
+        if holds_table_privilege(pool, table, "SELECT, INSERT, UPDATE, DELETE, TRUNCATE").await? {
+            excess.push(format!("may access {table}"));
+        }
+    }
+    Ok(excess)
+}
+
+async fn holds_table_privilege(
+    pool: &PgPool,
+    table: &str,
+    privileges: &str,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT to_regclass($1) IS NOT NULL
+                AND has_table_privilege(current_user, to_regclass($1), $2)",
+    )
+    .bind(table)
+    .bind(privileges)
+    .fetch_one(pool)
+    .await
+}
+
 pub async fn grant_runtime_privileges(pool: &PgPool, role: &str) -> Result<(), RuntimeRoleError> {
     let current: String = sqlx::query_scalar("SELECT current_user::text")
         .fetch_one(pool)
@@ -154,6 +194,14 @@ pub async fn grant_runtime_privileges(pool: &PgPool, role: &str) -> Result<(), R
              public.bot_capability_grants FROM {quoted}"
         ),
         format!("REVOKE INSERT, DELETE ON public.instance_settings FROM {quoted}"),
+        format!(
+            "REVOKE ALL ON public.roles, public.role_permissions, public.role_assignments \
+             FROM {quoted}"
+        ),
+        format!(
+            "REVOKE INSERT, UPDATE, DELETE ON public.platform_ownership, \
+             public.platform_ownership_changes FROM {quoted}"
+        ),
         format!(
             "REVOKE UPDATE, DELETE ON public.redactions, public.redaction_revisions, \
              public.redacted_elements, public.redaction_markers, \

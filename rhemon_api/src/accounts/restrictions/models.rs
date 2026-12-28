@@ -26,6 +26,9 @@ pub(super) struct Restriction {
     pub(super) ended_by: Option<ActorReference>,
     pub(super) end_note: Option<String>,
     pub(super) state: RestrictionState,
+    pub(super) liftable: bool,
+    #[serde(skip)]
+    pub(super) duration_seconds: Option<i64>,
 }
 
 #[derive(Debug, Serialize, sqlx::FromRow)]

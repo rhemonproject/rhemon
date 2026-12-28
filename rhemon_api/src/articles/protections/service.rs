@@ -5,6 +5,7 @@ use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{
+    enforcement::may_edit_protected,
     models::{
         ArticleProtection, ArticleProtectionHistory, ArticleProtectionStatus, ProtectionPage,
     },
@@ -12,11 +13,19 @@ use super::{
 };
 use crate::{
     accounts::{IdentityId, is_restricted},
-    articles::{ArticleId, ArticleLookup, ArticleReference, repository::find_article_head},
+    articles::{
+        ArticleId, ArticleLookup, ArticleReference,
+        repository::{find_article_community, find_article_head},
+    },
     audit::{AuditEvent, record_audit_event},
     moderation::{ModerationNotice, PageRequest, StateFilter},
-    permissions::{Permission, RoleError, authorize, authorize_in_transaction, holds_permission},
+    permissions::{
+        CENTRAL_COMMUNITY, CommunityId, CommunityPermission, RoleError, authorize_in_community,
+        authorize_in_community_in_transaction, find_authority,
+    },
 };
+
+const PROTECTING: CommunityPermission = CommunityPermission::ContentArticleProtect;
 
 #[derive(Debug, thiserror::Error)]
 pub(super) enum ProtectionError {
@@ -36,7 +45,7 @@ pub(super) async fn protect_article(
     article: &ArticleLookup,
     notice: &ModerationNotice,
 ) -> Result<ArticleProtection, ProtectionError> {
-    authorize(pool, actor, &[Permission::ArticlesProtect]).await?;
+    require_protecting_anywhere(pool, actor).await?;
     let mut transaction = pool.begin().await?;
     let id = lock_manageable_article(&mut transaction, actor, article).await?;
     if !notice.expires_in_future(&mut transaction).await? {
@@ -76,7 +85,7 @@ pub(super) async fn lift_protection(
     actor: IdentityId,
     article: &ArticleLookup,
 ) -> Result<(), ProtectionError> {
-    authorize(pool, actor, &[Permission::ArticlesProtect]).await?;
+    require_protecting_anywhere(pool, actor).await?;
     let mut transaction = pool.begin().await?;
     let id = lock_manageable_article(&mut transaction, actor, article).await?;
     let Some(lifted) =
@@ -102,8 +111,33 @@ async fn lock_manageable_article(
     actor: IdentityId,
     article: &ArticleLookup,
 ) -> Result<ArticleId, ProtectionError> {
-    authorize_in_transaction(connection, actor, &[Permission::ArticlesProtect]).await?;
+    let head = read_article(connection, article).await?;
+    let community = require_article_community(connection, head.id).await?;
+    authorize_in_community_in_transaction(connection, actor, PROTECTING, community).await?;
     repository::lock_article(connection, article)
+        .await?
+        .ok_or(ProtectionError::NotFound)
+}
+
+async fn require_protecting_anywhere(
+    pool: &PgPool,
+    actor: IdentityId,
+) -> Result<(), ProtectionError> {
+    if find_authority(pool, actor)
+        .await?
+        .holds_in_any_community(PROTECTING)
+    {
+        Ok(())
+    } else {
+        Err(RoleError::PermissionDenied.into())
+    }
+}
+
+async fn require_article_community(
+    connection: &mut PgConnection,
+    article: ArticleId,
+) -> Result<CommunityId, ProtectionError> {
+    find_article_community(connection, article)
         .await?
         .ok_or(ProtectionError::NotFound)
 }
@@ -150,12 +184,7 @@ pub(super) async fn find_protection_status(
         Some(viewer) => Some(
             !is_restricted(&mut *connection, viewer).await?
                 && (protection.is_none()
-                    || holds_permission(
-                        &mut *connection,
-                        viewer,
-                        Permission::ArticlesEditProtected,
-                    )
-                    .await?),
+                    || may_edit_protected(&mut connection, article.id, viewer).await?),
         ),
         None => None,
     };
@@ -172,9 +201,11 @@ pub(super) async fn list_article_protections(
     article: &ArticleLookup,
     page: PageRequest,
 ) -> Result<ArticleProtectionHistory, ProtectionError> {
-    authorize(pool, actor, &[Permission::ArticlesProtect]).await?;
+    require_protecting_anywhere(pool, actor).await?;
     let mut connection = pool.acquire().await?;
     let article = read_article(&mut connection, article).await?;
+    let community = require_article_community(&mut connection, article.id).await?;
+    authorize_in_community(&mut *connection, actor, PROTECTING, community).await?;
     let mut protections = repository::list_article_protections(
         &mut connection,
         article.id,
@@ -196,7 +227,7 @@ pub(super) async fn list_protections(
     state: StateFilter,
     page: PageRequest,
 ) -> Result<ProtectionPage, ProtectionError> {
-    authorize(pool, actor, &[Permission::ArticlesProtect]).await?;
+    authorize_in_community(pool, actor, PROTECTING, CENTRAL_COMMUNITY).await?;
     let mut protections =
         repository::list_protections(pool, state.active_only(), page.before, page.fetch_limit())
             .await?;

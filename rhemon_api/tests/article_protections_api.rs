@@ -90,7 +90,7 @@ async fn article_state(app: &TestApp, article: Uuid) -> Value {
 async fn protects_an_article_from_every_change(pool: PgPool) {
     let app = TestApp::new(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["articles.protect"]).await;
+    app.grant_role(&mona, "community_admin").await;
     for (index, kind) in ARTICLE_CHANGES.into_iter().enumerate() {
         let jane = app.sign_in(&format!("author{index}")).await;
         let change = app.prepare_change(&jane, kind).await;
@@ -112,7 +112,7 @@ async fn protects_an_article_from_every_change(pool: PgPool) {
         );
         assert_eq!(article_state(&app, change.article).await, before, "{kind}");
 
-        app.hold(&jane, &["articles.edit_protected"]).await;
+        app.grant_role(&jane, "community_moderator").await;
         let allowed = app.apply(&jane, &change).await;
         assert!(allowed.status.is_success(), "{kind}: {}", allowed.body);
         assert_ne!(article_state(&app, change.article).await, before, "{kind}");
@@ -153,7 +153,7 @@ async fn protects_the_translation_links_of_an_article_from_every_side(pool: PgPo
         .await
         .expect_error(StatusCode::FORBIDDEN, "article_protected");
 
-    app.hold(&jane, &["articles.edit_protected"]).await;
+    app.grant_role(&jane, "community_moderator").await;
     let allowed = app.apply(&jane, &change).await;
     assert!(allowed.status.is_success(), "{}", allowed.body);
 }
@@ -162,7 +162,7 @@ async fn protects_the_translation_links_of_an_article_from_every_side(pool: PgPo
 async fn lifted_and_expired_protections_have_no_effect(pool: PgPool) {
     let app = TestApp::new(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["articles.protect"]).await;
+    app.grant_role(&mona, "community_admin").await;
     let jane = app.sign_in("jane").await;
 
     let lifted = app.prepare_change(&jane, "publish").await;
@@ -231,9 +231,9 @@ async fn keeps_requests_without_effect_drafts_and_translations_possible(pool: Pg
 async fn shows_the_protection_without_internal_data(pool: PgPool) {
     let app = TestApp::new(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["articles.protect"]).await;
+    app.grant_role(&mona, "community_admin").await;
     let erin = app.sign_in("erin").await;
-    app.hold(&erin, &["articles.edit_protected"]).await;
+    app.grant_role(&erin, "community_moderator").await;
     let jane = app.sign_in("jane").await;
     let article = app.create_article(&jane, "en").await;
 
@@ -277,7 +277,7 @@ async fn shows_the_protection_without_internal_data(pool: PgPool) {
         .expect(StatusCode::OK);
     assert_eq!(by_address.headers[CACHE_CONTROL], "public, max-age=60");
 
-    for (viewer, can_edit) in [(&jane, false), (&mona, false), (&erin, true)] {
+    for (viewer, can_edit) in [(&jane, false), (&mona, true), (&erin, true)] {
         let viewed = status(&app, article, Some(viewer)).await;
         assert_eq!(viewed.body["can_edit"], can_edit);
         assert_eq!(viewed.body["protection"], shown.body["protection"]);
@@ -312,7 +312,7 @@ async fn shows_the_protection_without_internal_data(pool: PgPool) {
 async fn records_replaced_and_lifted_protections(pool: PgPool) {
     let app = TestApp::new(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["articles.protect"]).await;
+    app.grant_role(&mona, "community_admin").await;
     let article = app.create_article(&mona, "en").await;
 
     let first = protect(&app, &mona, article).await.expect(StatusCode::OK);
@@ -396,7 +396,7 @@ async fn records_replaced_and_lifted_protections(pool: PgPool) {
 async fn follows_an_expired_protection(pool: PgPool) {
     let app = TestApp::new(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["articles.protect"]).await;
+    app.grant_role(&mona, "community_admin").await;
     let article = app.create_article(&mona, "en").await;
     let expired = insert_protection(&app, article, true).await;
 
@@ -420,7 +420,7 @@ async fn follows_an_expired_protection(pool: PgPool) {
 async fn lists_protections_in_pages(pool: PgPool) {
     let app = TestApp::new(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["articles.protect"]).await;
+    app.grant_role(&mona, "community_admin").await;
     let mut articles = Vec::new();
     for language in ["en", "de", "fr"] {
         articles.push(app.create_article(&mona, language).await);
@@ -461,8 +461,7 @@ async fn lists_protections_in_pages(pool: PgPool) {
 async fn requires_the_permission_to_manage_protections(pool: PgPool) {
     let app = TestApp::new(pool);
     let erin = app.sign_in("erin").await;
-    app.hold(&erin, &["articles.edit_protected", "accounts.restrict"])
-        .await;
+    app.grant_role(&erin, "community_moderator").await;
     let article = app.create_article(&erin, "en").await;
     insert_protection(&app, article, false).await;
 
@@ -483,7 +482,7 @@ async fn requires_the_permission_to_manage_protections(pool: PgPool) {
     }
 
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["articles.protect"]).await;
+    app.grant_role(&mona, "community_admin").await;
     sqlx::query(
         "INSERT INTO account_restrictions (id, identity_id, reason, created_by)
          VALUES (gen_random_uuid(), $1, 'Vandalism', gen_random_uuid())",
@@ -505,7 +504,7 @@ async fn requires_the_permission_to_manage_protections(pool: PgPool) {
 async fn validates_protections(pool: PgPool) {
     let app = TestApp::new(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["articles.protect"]).await;
+    app.grant_role(&mona, "community_admin").await;
     let article = app.create_article(&mona, "en").await;
 
     for (body, field) in [
@@ -535,7 +534,7 @@ async fn validates_protections(pool: PgPool) {
 async fn serializes_publications_with_a_new_protection(pool: PgPool) {
     let app = TestApp::new(pool);
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["articles.protect"]).await;
+    app.grant_role(&mona, "community_admin").await;
     let jane = app.sign_in("jane").await;
 
     for publishes_first in [true, false] {

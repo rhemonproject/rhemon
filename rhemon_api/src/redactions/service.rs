@@ -33,7 +33,7 @@ use crate::{
         rewrite_drafts_for_redaction,
     },
     media::{MediaId, lock_media, remove_media_in_transaction},
-    permissions::{Permission, authorize_in_transaction},
+    permissions::{PlatformPermission, authorize_platform_in_transaction},
 };
 
 const REMAP_COPIES: u64 = 6;
@@ -328,9 +328,19 @@ async fn execute(
     request: &RedactionRequest,
 ) -> Result<Outcome, RedactionError> {
     let mut transaction = db.begin().await?;
-    authorize_in_transaction(&mut transaction, actor, &[Permission::ContentRedact]).await?;
+    authorize_platform_in_transaction(
+        &mut transaction,
+        actor,
+        &[PlatformPermission::ContentRedact],
+    )
+    .await?;
     if !request.targets.media.is_empty() {
-        authorize_in_transaction(&mut transaction, actor, &[Permission::MediaRemove]).await?;
+        authorize_platform_in_transaction(
+            &mut transaction,
+            actor,
+            &[PlatformPermission::ContentMediaManage],
+        )
+        .await?;
     }
     let drafts = find_drafts_of_article(&mut transaction, request.article, true).await?;
     let article = repository::lock_article(&mut transaction, request.article)

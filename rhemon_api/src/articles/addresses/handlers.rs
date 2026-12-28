@@ -163,6 +163,7 @@ impl From<ChangeArticleAddressError> for ApiError {
                 retry_after: exceeded.retry_after,
             },
             ChangeArticleAddressError::AccountRestricted(restricted) => restricted.into(),
+            ChangeArticleAddressError::ContributionRefused(refused) => refused.into(),
             ChangeArticleAddressError::ArticleProtected(protected) => protected.into(),
             ChangeArticleAddressError::Database(error) => Self::internal(error),
         }

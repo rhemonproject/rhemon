@@ -16,10 +16,11 @@ use super::{
 };
 use crate::{
     accounts::{
-        FindProfileDocumentError, IdentityId, ProfileDocument, ProfileRevisionId,
-        PublishProfileDocumentError, find_current_profile_document_bytes,
+        ContributionError, FindProfileDocumentError, IdentityId, ProfileDocument,
+        ProfileRevisionId, PublishProfileDocumentError, find_current_profile_document_bytes,
         find_own_profile_document, find_profile_document_language,
-        publish_profile_document_in_transaction, read_own_profile_document,
+        publish_profile_document_in_transaction, read_own_profile_document, require_contribution,
+        require_unrestricted,
     },
     articles::{
         ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, CreateArticleError, NewArticle,
@@ -34,6 +35,7 @@ use crate::{
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     licences::{ConsentStatus, LicenceReference, article_consent_status, profile_consent_status},
     media::{MediaId, MediaReferenceError, RetainedMedia, referenced_media, replace_draft_media},
+    permissions::Contribution,
 };
 
 const MAX_TITLE_CHARACTERS: usize = 300;
@@ -57,6 +59,8 @@ pub enum CreateDraftError {
     UnavailableMedia(MediaId),
     #[error(transparent)]
     Redaction(RedactionGuardError),
+    #[error(transparent)]
+    Contribution(#[from] ContributionError),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -109,6 +113,8 @@ pub enum SaveDraftError {
     QuotaExceeded(DraftUsage),
     #[error("the document references media that does not exist or is not available")]
     UnavailableMedia(MediaId),
+    #[error(transparent)]
+    Contribution(#[from] ContributionError),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -262,6 +268,8 @@ pub async fn create_draft(
 
     let mut transaction = db.begin().await?;
     repository::lock_owner_drafts(&mut transaction, owner).await?;
+    let new_article = !matches!(target, DraftTarget::Article { .. });
+    require_draft_contribution(&mut transaction, owner, target.kind(), new_article).await?;
     let usage = repository::find_usage(&mut transaction, owner, None).await?;
     if let Some(exceeded) = exceeded_usage(&usage, 1, stored.bytes, limits) {
         return Err(CreateDraftError::QuotaExceeded(exceeded));
@@ -455,6 +463,8 @@ pub async fn save_draft(
             .await?
             .into());
     };
+    let new_article = locked.article_id.is_none();
+    require_draft_contribution(&mut transaction, owner, locked.kind, new_article).await?;
     if locked.version != expected {
         return Err(if locked.is_redacted_after(expected) {
             SaveDraftError::RedactionConflict {
@@ -525,6 +535,23 @@ pub async fn save_draft(
     transaction.commit().await?;
 
     Ok(saved(metadata, licence_consent, validated))
+}
+
+async fn require_draft_contribution(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+    kind: DraftKind,
+    new_article: bool,
+) -> Result<(), ContributionError> {
+    match (kind, new_article) {
+        (DraftKind::Profile, _) => require_unrestricted(connection, owner).await,
+        (DraftKind::Article, true) => {
+            require_contribution(connection, owner, &[Contribution::ArticleCreate]).await
+        }
+        (DraftKind::Article, false) => {
+            require_contribution(connection, owner, &[Contribution::ArticleEdit]).await
+        }
+    }
 }
 
 pub async fn delete_draft(

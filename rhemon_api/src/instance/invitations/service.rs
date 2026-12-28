@@ -15,7 +15,7 @@ use super::{
 use crate::{
     accounts::IdentityId,
     moderation::{PageRequest, is_future_timestamp},
-    permissions::{AuthorityChange, Permission, RoleError, authorize},
+    permissions::{AuthorityChange, PlatformPermission, RoleError, authorize_platform},
 };
 
 const INVITATION_TARGET: &str = "invitation";
@@ -122,7 +122,7 @@ pub(super) async fn show_invitation(
     actor: IdentityId,
     id: Uuid,
 ) -> Result<Invitation, InvitationError> {
-    authorize(pool, actor, &[Permission::InvitationsManage]).await?;
+    authorize_platform(pool, actor, &[PlatformPermission::PlatformMembersManage]).await?;
     repository::find_invitation(pool, id)
         .await?
         .ok_or(InvitationError::NotFound)
@@ -135,7 +135,7 @@ pub async fn list_invitations(
     page: PageRequest,
 ) -> Result<InvitationPage, InvitationError> {
     if let Some(actor) = actor {
-        authorize(pool, actor, &[Permission::InvitationsManage]).await?;
+        authorize_platform(pool, actor, &[PlatformPermission::PlatformMembersManage]).await?;
     }
     let mut invitations =
         repository::list_invitations(pool, filter, page.before, page.fetch_limit()).await?;
@@ -151,7 +151,9 @@ async fn begin_change(
     actor: Option<IdentityId>,
 ) -> Result<AuthorityChange, RoleError> {
     match actor {
-        Some(actor) => AuthorityChange::begin(pool, actor, Permission::InvitationsManage).await,
+        Some(actor) => {
+            AuthorityChange::begin(pool, actor, &[PlatformPermission::PlatformMembersManage]).await
+        }
         None => AuthorityChange::begin_from_command_line(pool).await,
     }
 }

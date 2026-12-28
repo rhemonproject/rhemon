@@ -13,6 +13,7 @@ use std::{
     convert::Infallible,
     io::Cursor,
     net::SocketAddr,
+    path::Path,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -40,15 +41,18 @@ use rhemon_api::{
         ArticleConfig, EmailVerificationConfig, MediaConfig, RegistrationConfig, SessionConfig,
     },
     instance::{
-        InstanceAccess, RegistrationMode, SettingsChange, SettingsError, admit_account_by_username,
+        InstanceAccess, RegistrationMode, SettingsChange, admit_account_by_username,
         admit_verified_accounts, awaits_admission, change_settings, read_settings_record,
     },
     media::{MediaState, MediaStorage, process_next_media},
-    permissions::grant_administrator,
+    permissions::{AdministratorGrant, grant_administrator, set_platform_owner},
     state::AppState,
 };
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{
+    PgPool,
+    migrate::{MigrateError, Migrator},
+};
 use tempfile::TempDir;
 use tokio::sync::Barrier;
 use tower::ServiceExt;
@@ -65,6 +69,8 @@ const EXAMPLE_ID: &str = "00000000-0000-7000-8000-00000000abcd";
 const FIGURE: &str = "00000000-0000-7000-8000-000000000003";
 const FEWEST_EXPECTED_OPERATIONS: usize = 100;
 const INSTANCE_ACCESS_MIGRATION: i64 = 20_261_223_090_000;
+const ROLE_GRANTS_MIGRATION: i64 = 20_261_228_100_300;
+const MIGRATIONS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../migrations");
 const PERMISSIONS_BEFORE_INSTANCE_ACCESS: [&str; 10] = [
     "accounts.restrict",
     "articles.edit_protected",
@@ -314,6 +320,25 @@ async fn administrator(app: &TestApp, username: &str) -> Session {
     let session = app.sign_in(username).await;
     grant_administrator(&app.pool, username).await.unwrap();
     session
+}
+
+async fn platform_owner(app: &TestApp, username: &str) -> Session {
+    let session = app.sign_in(username).await;
+    app.make_platform_owner(&session).await;
+    session
+}
+
+fn admission_granted(actor: Option<&Session>) -> (String, Option<Uuid>, String, Value) {
+    let details = match actor {
+        Some(_) => json!({ "admission_source": "administrator" }),
+        None => json!({ "admission_source": "command_line", "source": "command_line" }),
+    };
+    (
+        "admission.granted".to_owned(),
+        actor.map(Session::id),
+        "identity".to_owned(),
+        details,
+    )
 }
 
 async fn change(app: &TestApp, session: &Session, body: Value) -> ApiResponse {
@@ -786,16 +811,17 @@ async fn settings_require_their_permission(pool: PgPool) {
     app.read(SETTINGS, Some(&member))
         .await
         .expect_error(StatusCode::FORBIDDEN, "permission_denied");
-    app.hold(
-        &member,
-        &["roles.manage", "accounts.admit", "invitations.manage"],
-    )
-    .await;
+    for role in ["platform_moderator", "community_admin"] {
+        app.grant_role(&member, role).await;
+    }
+    app.read(SETTINGS, Some(&member))
+        .await
+        .expect_error(StatusCode::FORBIDDEN, "permission_denied");
     change(&app, &member, closed.clone())
         .await
         .expect_error(StatusCode::FORBIDDEN, "permission_denied");
 
-    app.hold(&member, &["instance.configure"]).await;
+    app.grant_role(&member, "platform_admin").await;
     let forged = request(
         &app,
         Method::PATCH,
@@ -849,6 +875,7 @@ async fn rejects_invalid_settings(pool: PgPool) {
 #[sqlx::test(migrations = "../migrations")]
 async fn records_only_actual_changes(pool: PgPool) {
     let app = TestApp::new(pool);
+    let owner = app.ensure_platform_owner().await;
     let alice = administrator(&app, "alice").await;
     admit(&app, &alice).await;
 
@@ -882,37 +909,41 @@ async fn records_only_actual_changes(pool: PgPool) {
             entry("instance.access_changed", "private", "public"),
         ]
     );
+    assert_eq!(
+        app.audit_entries(owner).await,
+        [admission_granted(Some(&alice))]
+    );
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn closing_the_instance_needs_an_admitted_caller_and_administrator(pool: PgPool) {
+async fn closing_the_instance_needs_an_admitted_caller_and_an_owner(pool: PgPool) {
     let app = TestApp::new(pool);
     let alice = administrator(&app, "alice").await;
-    let operator = app.sign_in("operator").await;
-    app.hold(&operator, &["instance.configure"]).await;
     let private = json!({ "access": "private", "registration": "closed" });
     let public = json!({ "access": "public", "registration": "open" });
 
-    for caller in [&alice, &operator] {
-        change(&app, caller, private.clone())
-            .await
-            .expect_error(StatusCode::CONFLICT, "own_admission_missing");
-    }
-    admit(&app, &operator).await;
-    change(&app, &operator, private.clone())
+    change(&app, &alice, private.clone())
         .await
-        .expect_error(StatusCode::CONFLICT, "last_administrator");
+        .expect_error(StatusCode::CONFLICT, "own_admission_missing");
+    admit(&app, &alice).await;
+    change(&app, &alice, private.clone())
+        .await
+        .expect_error(StatusCode::CONFLICT, "platform_owner_missing");
     assert_eq!(current_modes(&app).await, public);
     assert!(app.audit_entries(Uuid::nil()).await.is_empty());
 
-    admit(&app, &alice).await;
-    change(&app, &operator, private.clone())
+    let olivia = platform_owner(&app, "olivia").await;
+    change(&app, &alice, private.clone())
         .await
         .expect(StatusCode::OK);
     assert_eq!(current_modes(&app).await, private);
-    app.read(SETTINGS, Some(&alice))
+    app.read(SETTINGS, Some(&olivia))
         .await
         .expect(StatusCode::OK);
+    assert_eq!(
+        app.audit_entries(olivia.id()).await,
+        [admission_granted(Some(&alice))]
+    );
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -938,7 +969,7 @@ async fn waits_for_registrations_that_rely_on_the_settings(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn the_command_line_needs_an_admitted_administrator_to_close_the_instance(pool: PgPool) {
+async fn the_command_line_needs_an_owner_to_close_the_instance(pool: PgPool) {
     let app = TestApp::new(pool);
     let set_access = |access| SettingsChange {
         access: Some(access),
@@ -947,26 +978,35 @@ async fn the_command_line_needs_an_admitted_administrator_to_close_the_instance(
     let close = set_access(InstanceAccess::Private);
 
     let refused = change_settings(&app.pool, None, close).await.unwrap_err();
-    assert!(matches!(refused, SettingsError::Authority(_)), "{refused}");
-    assert!(refused.leaves_no_administrator());
+    assert!(refused.is_owner_missing(), "{refused}");
     let alice = administrator(&app, "alice").await;
-    assert!(change_settings(&app.pool, None, close).await.is_err());
-    assert_eq!(current_modes(&app).await["access"], "public");
-
     admit(&app, &alice).await;
+    let refused = change_settings(&app.pool, None, close).await.unwrap_err();
+    assert!(refused.is_owner_missing(), "{refused}");
+    assert_eq!(current_modes(&app).await["access"], "public");
+    assert!(app.audit_entries(Uuid::nil()).await.is_empty());
+
+    let olivia = platform_owner(&app, "olivia").await;
     let closed = change_settings(&app.pool, None, close).await.unwrap();
     assert_eq!(closed.access, InstanceAccess::Private);
     assert_eq!(closed.registration, RegistrationMode::Open);
+    app.read("/api/v1/articles", Some(&olivia))
+        .await
+        .expect(StatusCode::OK);
 
-    withdraw_admission(&app, &alice).await;
     change_settings(&app.pool, None, set_access(InstanceAccess::Public))
         .await
         .unwrap();
     let record = read_settings_record(&app.pool, None).await.unwrap();
     assert_eq!(record.access, InstanceAccess::Public);
+    change_settings(&app.pool, None, close).await.unwrap();
+    assert_eq!(
+        app.audit_entries(olivia.id()).await,
+        [admission_granted(None)]
+    );
 
     let entries = app.audit_entries(Uuid::nil()).await;
-    assert_eq!(entries.len(), 2);
+    assert_eq!(entries.len(), 3);
     let (action, actor, _, details) = &entries[0];
     assert_eq!(action, "instance.access_changed");
     assert_eq!(*actor, None);
@@ -977,68 +1017,46 @@ async fn the_command_line_needs_an_admitted_administrator_to_close_the_instance(
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn administrators_without_admission_do_not_count_on_a_private_instance(pool: PgPool) {
+async fn the_owner_keeps_access_to_a_private_instance(pool: PgPool) {
     let app = TestApp::new(pool);
+    let olivia = platform_owner(&app, "olivia").await;
     let alice = administrator(&app, "alice").await;
-    let bob = administrator(&app, "bob").await;
     admit(&app, &alice).await;
-    let role: Uuid = sqlx::query_scalar("SELECT id FROM roles WHERE name = 'Administrator'")
-        .fetch_one(&app.pool)
+    change(&app, &alice, json!({ "access": "private" }))
         .await
-        .unwrap();
-    let assignment_of =
-        |session: &Session| format!("/api/v1/identities/{}/roles/{role}", session.id());
-    close_instance(&app).await;
+        .expect(StatusCode::OK);
+    let admission = format!("/api/v1/instance/admissions/{}", olivia.id());
+    let restrictions = format!("/api/v1/identities/{}/restrictions", olivia.id());
 
-    app.write(Method::DELETE, &assignment_of(&alice), &alice, Value::Null)
+    app.write(Method::DELETE, &admission, &alice, Value::Null)
         .await
-        .expect_error(StatusCode::CONFLICT, "last_administrator");
-    admit(&app, &bob).await;
-    app.write(Method::DELETE, &assignment_of(&alice), &alice, Value::Null)
-        .await
-        .expect(StatusCode::NO_CONTENT);
-    app.write(Method::PUT, &assignment_of(&alice), &bob, Value::Null)
-        .await
-        .expect(StatusCode::NO_CONTENT);
-
-    set_modes(&app, "public", "open").await;
-    withdraw_admission(&app, &alice).await;
-    app.write(Method::DELETE, &assignment_of(&bob), &bob, Value::Null)
-        .await
-        .expect(StatusCode::NO_CONTENT);
-}
-
-#[sqlx::test(migrations = "../migrations")]
-async fn restrictions_keep_an_admitted_administrator(pool: PgPool) {
-    let app = TestApp::new(pool);
-    let alice = administrator(&app, "alice").await;
-    let bob = administrator(&app, "bob").await;
-    administrator(&app, "carol").await;
-    for session in [&alice, &bob] {
-        admit(&app, session).await;
-    }
-    sqlx::query("UPDATE users SET verification_deadline = now() + interval '1 hour' WHERE id = $1")
-        .bind(alice.user_id)
+        .expect_error(StatusCode::FORBIDDEN, "owner_protected");
+    app.write(
+        Method::POST,
+        &restrictions,
+        &alice,
+        json!({ "reason": "Repeated vandalism" }),
+    )
+    .await
+    .expect_error(StatusCode::FORBIDDEN, "owner_protected");
+    let removal = sqlx::query("DELETE FROM instance_admissions WHERE identity_id = $1")
+        .bind(olivia.user_id)
         .execute(&app.pool)
-        .await
-        .unwrap();
-    close_instance(&app).await;
-    let restrictions = format!("/api/v1/identities/{}/restrictions", bob.id());
-    let notice = json!({ "reason": "Repeated vandalism" });
+        .await;
+    assert!(removal.is_err());
 
-    app.write(Method::POST, &restrictions, &alice, notice.clone())
+    app.read("/api/v1/articles", Some(&olivia))
         .await
-        .expect_error(StatusCode::CONFLICT, "last_administrator");
-
-    set_modes(&app, "public", "open").await;
-    app.write(Method::POST, &restrictions, &alice, notice)
+        .expect(StatusCode::OK);
+    app.read(SETTINGS, Some(&olivia))
         .await
-        .expect(StatusCode::CREATED);
+        .expect(StatusCode::OK);
 }
 
 #[sqlx::test(migrations = "../migrations")]
 async fn a_withdrawal_during_requests_ends_access_once_committed(pool: PgPool) {
     let app = TestApp::new(pool);
+    app.ensure_platform_owner().await;
     let alice = administrator(&app, "alice").await;
     let member = app.sign_in("member").await;
     admit(&app, &alice).await;
@@ -1098,6 +1116,7 @@ async fn a_withdrawal_during_requests_ends_access_once_committed(pool: PgPool) {
 #[sqlx::test(migrations = "../migrations")]
 async fn the_command_line_reopens_a_private_instance_without_admitted_administrators(pool: PgPool) {
     let app = TestApp::new(pool);
+    let owner = app.ensure_platform_owner().await;
     let alice = administrator(&app, "alice").await;
     admit(&app, &alice).await;
     change(
@@ -1107,12 +1126,15 @@ async fn the_command_line_reopens_a_private_instance_without_admitted_administra
     )
     .await
     .expect(StatusCode::OK);
-    for statement in [
-        "DELETE FROM instance_admissions",
-        "DELETE FROM role_assignments",
-    ] {
-        sqlx::query(statement).execute(&app.pool).await.unwrap();
-    }
+    sqlx::query("DELETE FROM instance_admissions WHERE identity_id <> $1")
+        .bind(owner)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM role_grants")
+        .execute(&app.pool)
+        .await
+        .unwrap();
     app.read(SETTINGS, Some(&alice))
         .await
         .expect_error(StatusCode::FORBIDDEN, "instance_access_required");
@@ -1120,11 +1142,9 @@ async fn the_command_line_reopens_a_private_instance_without_admitted_administra
         .await
         .expect(StatusCode::UNAUTHORIZED);
 
-    assert!(
-        grant_administrator(&app.pool, "alice")
-            .await
-            .unwrap()
-            .newly_assigned
+    assert_eq!(
+        grant_administrator(&app.pool, "alice").await.unwrap(),
+        AdministratorGrant::NewlyAssigned
     );
     assert!(awaits_admission(&app.pool, "alice").await.unwrap());
     assert!(admit_account_by_username(&app.pool, "alice").await.unwrap());
@@ -1190,19 +1210,28 @@ async fn insert_account_before_instance_access(pool: &PgPool, username: &str) ->
     id
 }
 
-async fn assign_administrator_before_instance_access(pool: &PgPool, identity: Uuid) {
+async fn insert_legacy_role(pool: &PgPool, name: &str, permissions: &[&str]) -> Uuid {
     let role = Uuid::now_v7();
-    sqlx::query("INSERT INTO roles (id, name) VALUES ($1, 'Administrator')")
+    sqlx::query("INSERT INTO roles (id, name) VALUES ($1, $2)")
         .bind(role)
+        .bind(name)
         .execute(pool)
         .await
         .unwrap();
+    add_legacy_permissions(pool, role, permissions).await;
+    role
+}
+
+async fn add_legacy_permissions(pool: &PgPool, role: Uuid, permissions: &[&str]) {
     sqlx::query("INSERT INTO role_permissions (role_id, permission) SELECT $1, unnest($2::text[])")
         .bind(role)
-        .bind(PERMISSIONS_BEFORE_INSTANCE_ACCESS)
+        .bind(permissions)
         .execute(pool)
         .await
         .unwrap();
+}
+
+async fn assign_legacy_role(pool: &PgPool, identity: Uuid, role: Uuid) {
     sqlx::query("INSERT INTO role_assignments (identity_id, role_id) VALUES ($1, $2)")
         .bind(identity)
         .bind(role)
@@ -1211,12 +1240,63 @@ async fn assign_administrator_before_instance_access(pool: &PgPool, identity: Uu
         .unwrap();
 }
 
+async fn insert_legacy_holder(pool: &PgPool, username: &str, verified: bool, role: Uuid) -> Uuid {
+    let id = Uuid::now_v7();
+    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'user', $2)")
+        .bind(id)
+        .bind(username)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO users (id, verification_deadline)
+         VALUES ($1, CASE WHEN NOT $2 THEN now() + interval '1 hour' END)",
+    )
+    .bind(id)
+    .bind(verified)
+    .execute(pool)
+    .await
+    .unwrap();
+    assign_legacy_role(pool, id, role).await;
+    id
+}
+
+async fn unassign_legacy_roles(pool: &PgPool, identity: Uuid) {
+    sqlx::query("DELETE FROM role_assignments WHERE identity_id = $1")
+        .bind(identity)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+async fn try_apply_all_migrations(pool: &PgPool) -> Result<(), MigrateError> {
+    Migrator::new(Path::new(MIGRATIONS))
+        .await
+        .unwrap()
+        .run(pool)
+        .await
+}
+
+async fn role_grants(pool: &PgPool) -> Vec<(Uuid, String, Option<Uuid>, Option<Uuid>)> {
+    sqlx::query_as(
+        "SELECT identity_id, role, community_id, granted_by FROM role_grants
+         ORDER BY identity_id",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
 #[sqlx::test(migrations = false)]
 async fn existing_instances_stay_public_and_open_after_the_upgrade(pool: PgPool) {
     apply_migrations_before(&pool, INSTANCE_ACCESS_MIGRATION).await;
     let alice = insert_account_before_instance_access(&pool, "alice").await;
     insert_account_before_instance_access(&pool, "reader").await;
-    assign_administrator_before_instance_access(&pool, alice).await;
+    let legacy_administrator =
+        insert_legacy_role(&pool, "Administrator", &PERMISSIONS_BEFORE_INSTANCE_ACCESS).await;
+    assign_legacy_role(&pool, alice, legacy_administrator).await;
+    apply_migrations_before(&pool, ROLE_GRANTS_MIGRATION).await;
+    add_legacy_permissions(&pool, legacy_administrator, &ADDED_PERMISSIONS).await;
 
     apply_all_migrations(&pool).await;
 
@@ -1230,6 +1310,10 @@ async fn existing_instances_stay_public_and_open_after_the_upgrade(pool: PgPool)
     .await
     .unwrap();
     assert_eq!(stored, ("public".to_owned(), "open".to_owned(), 0, 0));
+    assert_eq!(
+        role_grants(&pool).await,
+        [(alice, "platform_admin".to_owned(), None, None)]
+    );
     let app = TestApp::new(pool);
     assert_eq!(
         current_modes(&app).await,
@@ -1246,31 +1330,130 @@ async fn existing_instances_stay_public_and_open_after_the_upgrade(pool: PgPool)
         .expect(StatusCode::OK);
     app.sign_in("newcomer").await;
 
-    let alice = app.log_in("alice").await;
-    app.read("/api/v1/roles", Some(&alice))
-        .await
-        .expect(StatusCode::OK);
-    app.read(SETTINGS, Some(&alice))
-        .await
-        .expect(StatusCode::FORBIDDEN);
-    let grant = grant_administrator(&app.pool, "alice").await.unwrap();
-    let added: Vec<&str> = grant
-        .added_permissions
-        .iter()
-        .map(|permission| permission.key())
-        .collect();
-    assert_eq!(added, ADDED_PERMISSIONS);
-    app.read(SETTINGS, Some(&alice))
-        .await
-        .expect(StatusCode::OK);
+    let alice_session = app.log_in("alice").await;
+    for path in ["/api/v1/roles", SETTINGS] {
+        app.read(path, Some(&alice_session))
+            .await
+            .expect(StatusCode::OK);
+    }
+    assert_eq!(
+        grant_administrator(&app.pool, "alice").await.unwrap(),
+        AdministratorGrant::AlreadyAssigned
+    );
 
     let private = json!({ "access": "private" });
-    change(&app, &alice, private.clone())
+    change(&app, &alice_session, private.clone())
         .await
         .expect_error(StatusCode::CONFLICT, "own_admission_missing");
     assert_eq!(admit_verified_accounts(&app.pool).await.unwrap(), 3);
-    change(&app, &alice, private).await.expect(StatusCode::OK);
+    change(&app, &alice_session, private.clone())
+        .await
+        .expect_error(StatusCode::CONFLICT, "platform_owner_missing");
+    assert_eq!(current_modes(&app).await["access"], "public");
+
+    let transfer = set_platform_owner(&app.pool, "alice", alice, None)
+        .await
+        .unwrap();
+    assert!(transfer.removed_platform_admin);
+    assert!(!transfer.admission_created);
+    assert_eq!(
+        grant_administrator(&app.pool, "alice").await.unwrap(),
+        AdministratorGrant::PlatformOwner
+    );
+    change(&app, &alice_session, private)
+        .await
+        .expect(StatusCode::OK);
     app.read(&format!("/api/v1/articles/{article}"), Some(&reader))
         .await
         .expect(StatusCode::OK);
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_role_migration_maps_only_complete_legacy_administrators(pool: PgPool) {
+    apply_migrations_before(&pool, ROLE_GRANTS_MIGRATION).await;
+    let every_permission: Vec<&str> = PERMISSIONS_BEFORE_INSTANCE_ACCESS
+        .into_iter()
+        .chain(ADDED_PERMISSIONS)
+        .collect();
+    let full = insert_legacy_role(&pool, "Administrator", &every_permission).await;
+    let empty = insert_legacy_role(&pool, "Readers", &[]).await;
+    let partial = insert_legacy_role(&pool, "Moderators", &["accounts.restrict"]).await;
+    let alice = insert_legacy_holder(&pool, "alice", true, full).await;
+    let bob = insert_legacy_holder(&pool, "bob", true, empty).await;
+    assign_legacy_role(&pool, alice, empty).await;
+    let carol = insert_legacy_holder(&pool, "carol", true, partial).await;
+
+    let refused = try_apply_all_migrations(&pool)
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(
+        refused.contains("role assignments cannot be migrated to system roles"),
+        "{refused}"
+    );
+    assert!(
+        refused.contains(
+            "roles {3} with permissions {accounts.restrict} (verified user: yes, holders: 1)"
+        ),
+        "{refused}"
+    );
+    assert!(!refused.contains("roles {1"), "{refused}");
+    assert!(!refused.contains("roles {2}"), "{refused}");
+
+    unassign_legacy_roles(&pool, carol).await;
+    let dave = insert_legacy_holder(&pool, "dave", false, full).await;
+    let erin = insert_legacy_holder(&pool, "erin", false, empty).await;
+    let refused = try_apply_all_migrations(&pool)
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(
+        refused.contains("roles {1} with permissions {")
+            && refused.contains("(verified user: no, holders: 1)"),
+        "{refused}"
+    );
+    assert!(!refused.contains("roles {2}"), "{refused}");
+
+    unassign_legacy_roles(&pool, dave).await;
+    try_apply_all_migrations(&pool).await.unwrap();
+
+    assert_eq!(
+        role_grants(&pool).await,
+        [(alice, "platform_admin".to_owned(), None, None)]
+    );
+    let assignments: i64 = sqlx::query_scalar("SELECT count(*) FROM role_assignments")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(assignments, 4);
+    sqlx::query("DELETE FROM identities WHERE id = $1")
+        .bind(erin)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let assignments: i64 = sqlx::query_scalar("SELECT count(*) FROM role_assignments")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(assignments, 3);
+    for (statement, id) in [
+        ("DELETE FROM role_assignments WHERE identity_id = $1", bob),
+        ("UPDATE roles SET name = 'Former' WHERE id = $1", empty),
+        (
+            "INSERT INTO role_permissions (role_id, permission) VALUES ($1, 'roles.manage')",
+            empty,
+        ),
+    ] {
+        let refused = sqlx::query(statement)
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap_err();
+        assert!(
+            refused
+                .to_string()
+                .contains("legacy role tables are frozen"),
+            "{statement}: {refused}"
+        );
+    }
 }

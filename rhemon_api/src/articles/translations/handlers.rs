@@ -140,6 +140,7 @@ impl From<LinkTranslationError> for ApiError {
                 retry_after: exceeded.retry_after,
             },
             LinkTranslationError::AccountRestricted(restricted) => restricted.into(),
+            LinkTranslationError::ContributionRefused(refused) => refused.into(),
             LinkTranslationError::ArticleProtected(protected) => protected.into(),
             LinkTranslationError::Database(error) => Self::internal(error),
         }
@@ -157,6 +158,7 @@ impl From<UnlinkTranslationError> for ApiError {
                 retry_after: exceeded.retry_after,
             },
             UnlinkTranslationError::AccountRestricted(restricted) => restricted.into(),
+            UnlinkTranslationError::ContributionRefused(refused) => refused.into(),
             UnlinkTranslationError::ArticleProtected(protected) => protected.into(),
             UnlinkTranslationError::Database(error) => Self::internal(error),
         }

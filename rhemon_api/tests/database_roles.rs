@@ -6,8 +6,8 @@ use std::future::Future;
 
 use rhemon_api::database::{
     AppliedMigration, MigrationStateError, RoleConcern, RuntimeRoleError, assess_current_role,
-    assess_role, check_migrations_applied, embedded_migrations, grant_runtime_privileges,
-    verify_migrations_applied,
+    assess_role, check_migrations_applied, embedded_migrations, find_excess_table_privileges,
+    grant_runtime_privileges, verify_migrations_applied,
 };
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use uuid::Uuid;
@@ -417,6 +417,7 @@ async fn migration_verification_detects_missing_unfinished_and_changed_migration
             missing: vec![newest],
             unfinished: Vec::new(),
             mismatched: Vec::new(),
+            unknown: Vec::new(),
         })
     );
 
@@ -429,6 +430,7 @@ async fn migration_verification_detects_missing_unfinished_and_changed_migration
             missing: Vec::new(),
             unfinished: vec![first],
             mismatched: Vec::new(),
+            unknown: Vec::new(),
         })
     );
 
@@ -441,6 +443,107 @@ async fn migration_verification_detects_missing_unfinished_and_changed_migration
             missing: Vec::new(),
             unfinished: Vec::new(),
             mismatched: vec![first],
+            unknown: Vec::new(),
         })
     );
+}
+
+#[test]
+fn migration_verification_rejects_migrations_newer_than_the_code() {
+    let expected = embedded_migrations();
+    let mut applied: Vec<AppliedMigration> = expected
+        .iter()
+        .filter(|migration| migration.migration_type.is_up_migration())
+        .map(|migration| AppliedMigration {
+            version: migration.version,
+            success: true,
+            checksum: migration.checksum.to_vec(),
+        })
+        .collect();
+    check_migrations_applied(expected, &applied).unwrap();
+
+    let newer = expected.last().unwrap().version + 1;
+    applied.push(AppliedMigration {
+        version: newer,
+        success: true,
+        checksum: vec![0],
+    });
+    assert_eq!(
+        check_migrations_applied(expected, &applied),
+        Err(MigrationStateError::NotApplied {
+            missing: Vec::new(),
+            unfinished: Vec::new(),
+            mismatched: Vec::new(),
+            unknown: vec![newer],
+        })
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn runtime_role_cannot_change_the_owner_or_read_retired_roles(owner: PgPool) {
+    with_runtime_role(owner, |owner, runtime, role| async move {
+        for (table, expected) in [
+            ("platform_ownership", (true, false, false, false, false)),
+            (
+                "platform_ownership_changes",
+                (true, false, false, false, false),
+            ),
+            ("role_grants", (true, true, true, true, false)),
+            ("roles", (false, false, false, false, false)),
+            ("role_permissions", (false, false, false, false, false)),
+            ("role_assignments", (false, false, false, false, false)),
+        ] {
+            let privileges: (bool, bool, bool, bool, bool) = sqlx::query_as(
+                "SELECT has_table_privilege($1, $2, 'SELECT'),
+                        has_table_privilege($1, $2, 'INSERT'),
+                        has_table_privilege($1, $2, 'UPDATE'),
+                        has_table_privilege($1, $2, 'DELETE'),
+                        has_table_privilege($1, $2, 'TRUNCATE')",
+            )
+            .bind(&role)
+            .bind(table)
+            .fetch_one(&runtime)
+            .await
+            .unwrap();
+            assert_eq!(privileges, expected, "{table}");
+        }
+        for statement in [
+            "INSERT INTO platform_ownership (identity_id) VALUES (gen_random_uuid())",
+            "DELETE FROM platform_ownership_changes",
+            "SELECT count(*) FROM roles",
+        ] {
+            assert!(
+                is_privilege_error(sqlx::query(statement).execute(&runtime).await),
+                "{statement}"
+            );
+        }
+        assert!(
+            find_excess_table_privileges(&runtime)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "GRANT INSERT ON platform_ownership TO \"{role}\""
+        )))
+        .execute(&owner)
+        .await
+        .unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "GRANT SELECT ON role_assignments TO \"{role}\""
+        )))
+        .execute(&owner)
+        .await
+        .unwrap();
+        assert_eq!(
+            find_excess_table_privileges(&runtime).await.unwrap(),
+            [
+                "may change public.platform_ownership",
+                "may access public.role_assignments"
+            ]
+        );
+        assert_eq!(find_excess_table_privileges(&owner).await.unwrap().len(), 5);
+    })
+    .await;
 }

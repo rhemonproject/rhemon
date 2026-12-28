@@ -712,6 +712,7 @@ impl From<UploadMediaError> for ApiError {
                 Self::invalid_request("upload_incomplete", error)
             }
             UploadMediaError::Storage(error) => Self::internal(error),
+            UploadMediaError::Contribution(error) => error.into(),
             UploadMediaError::Database(error) => Self::internal(error),
         }
     }
@@ -756,6 +757,7 @@ impl From<ReleaseMediaError> for ApiError {
                 details.insert("field".to_owned(), json!(field));
                 Self::conflict_with_details("media_attribution_required", error, details)
             }
+            ReleaseMediaError::Contribution(error) => error.into(),
             ReleaseMediaError::Database(error) => Self::internal(error),
         }
     }

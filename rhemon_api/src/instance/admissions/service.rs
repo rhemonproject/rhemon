@@ -14,7 +14,7 @@ use super::{
 use crate::{
     accounts::{IdentityId, Username, find_identity},
     instance::{InstanceAccess, read_settings},
-    permissions::{AuthorityChange, Permission, RoleError, authorize, holds_permission},
+    permissions::{AuthorityChange, PlatformPermission, RoleError, authorize_platform},
 };
 
 const IDENTITY_TARGET: &str = "identity";
@@ -41,8 +41,8 @@ pub enum AdmissionError {
 }
 
 impl AdmissionError {
-    pub fn leaves_no_administrator(&self) -> bool {
-        matches!(self, Self::Authority(RoleError::LastAdministrator))
+    pub fn protects_owner(&self) -> bool {
+        matches!(self, Self::Authority(RoleError::OwnerProtected))
     }
 }
 
@@ -58,7 +58,9 @@ async fn begin_change(
     let Some(actor) = actor else {
         return Ok(AuthorityChange::begin_from_command_line(pool).await?);
     };
-    let mut change = AuthorityChange::begin(pool, actor, Permission::AccountsAdmit).await?;
+    let mut change =
+        AuthorityChange::begin(pool, actor, &[PlatformPermission::PlatformMembersManage]).await?;
+    change.require_platform_owner().await?;
     let settings = read_settings(change.connection()).await?;
     if settings.access == InstanceAccess::Private
         && !repository::is_admitted(change.connection(), actor).await?
@@ -126,12 +128,10 @@ pub(super) async fn withdraw_admission(
         return Err(AdmissionError::CannotWithdrawOwnAdmission);
     }
     change.require_manageable_identity(account).await?;
-    let administrators = change.count_administrators().await?;
 
     let source = repository::delete_admission(change.connection(), account)
         .await?
         .ok_or(AdmissionError::NotAdmitted)?;
-    change.ensure_administrator_remains(administrators).await?;
     change
         .record(
             ADMISSION_WITHDRAWN,
@@ -149,7 +149,7 @@ pub(super) async fn find_admission(
     actor: IdentityId,
     account: Uuid,
 ) -> Result<Option<Admission>, AdmissionError> {
-    authorize(pool, actor, &[Permission::AccountsAdmit]).await?;
+    authorize_platform(pool, actor, &[PlatformPermission::PlatformMembersManage]).await?;
     let account = find_identity(pool, account)
         .await?
         .ok_or(AdmissionError::UnknownAccount)?;
@@ -162,7 +162,7 @@ pub(super) async fn list_admissions(
     filter: &AdmissionFilter,
     page: AdmissionPageRequest,
 ) -> Result<AdmissionPage, AdmissionError> {
-    authorize(pool, actor, &[Permission::AccountsAdmit]).await?;
+    authorize_platform(pool, actor, &[PlatformPermission::PlatformMembersManage]).await?;
     let size = usize::from(page.size.get());
     let mut admissions =
         repository::list_admissions(pool, filter, page.before, i64::from(page.size.get()) + 1)
@@ -185,8 +185,12 @@ pub(super) async fn list_pending_accounts(
     username_prefix: Option<&str>,
     page: AdmissionPageRequest,
 ) -> Result<PendingAccountPage, AdmissionError> {
-    authorize(pool, actor, &[Permission::AccountsAdmit]).await?;
-    let shows_restrictions = holds_permission(pool, actor, Permission::AccountsRestrict).await?;
+    let authority =
+        authorize_platform(pool, actor, &[PlatformPermission::PlatformMembersManage]).await?;
+    let shows_restrictions = authority.holds_any_platform(&[
+        PlatformPermission::PlatformMembersSuspend,
+        PlatformPermission::PlatformModerationSuspend,
+    ]);
     let size = usize::from(page.size.get());
     let mut accounts = repository::list_pending_accounts(
         pool,
@@ -216,7 +220,7 @@ pub(super) async fn summarize_admissions(
     pool: &PgPool,
     actor: IdentityId,
 ) -> Result<AdmissionSummary, AdmissionError> {
-    authorize(pool, actor, &[Permission::AccountsAdmit]).await?;
+    authorize_platform(pool, actor, &[PlatformPermission::PlatformMembersManage]).await?;
     Ok(repository::summarize_admissions(pool).await?)
 }
 

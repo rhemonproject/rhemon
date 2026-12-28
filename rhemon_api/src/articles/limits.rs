@@ -12,12 +12,19 @@ use super::{
 use crate::{
     accounts::{
         AccountRestricted, BotCapability, BotPrincipal, BotPublicationError, BotPublishingBudget,
-        BotSettings, ContributionError, IdentityId, confirm_bot_publication, list_owner_bot_ids,
-        require_unrestricted,
+        BotSettings, ContributionError, ContributionRefused, IdentityId, confirm_bot_publication,
+        list_owner_bot_ids, require_contribution, require_unrestricted,
     },
     config::ArticleConfig,
+    permissions::Contribution,
     rate_limit::{RateLimited, RateLimiter},
 };
+
+pub(super) const RESTORING: &[Contribution] =
+    &[Contribution::ArticleRestore, Contribution::ArticlePublish];
+pub(super) const CHANGING_PUBLISHED: &[Contribution] =
+    &[Contribution::ArticleEdit, Contribution::ArticlePublish];
+const CREATING: &[Contribution] = &[Contribution::ArticleCreate, Contribution::ArticlePublish];
 
 const ADDRESS_CHANGE_ATTEMPTS_PER_ACCOUNT: u32 = 120;
 const ADDRESS_CHANGE_ATTEMPT_WINDOW: Duration = Duration::from_secs(10 * 60);
@@ -76,6 +83,13 @@ impl Publication {
         match self {
             Self::Article => BotCapability::ArticlesCreate,
             Self::Revision => BotCapability::ArticlesEdit,
+        }
+    }
+
+    fn contributions(self) -> &'static [Contribution] {
+        match self {
+            Self::Article => CREATING,
+            Self::Revision => CHANGING_PUBLISHED,
         }
     }
 }
@@ -140,6 +154,8 @@ pub enum PublishingAllowanceError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ContributionRefused(#[from] ContributionRefused),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
@@ -147,6 +163,7 @@ impl From<ContributionError> for PublishingAllowanceError {
     fn from(error: ContributionError) -> Self {
         match error {
             ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Refused(refused) => refused.into(),
             ContributionError::Database(error) => Self::Database(error),
         }
     }
@@ -256,19 +273,21 @@ pub(crate) async fn check_bot_publishing_allowance(
 pub(super) async fn lock_contributor(
     connection: &mut PgConnection,
     author: IdentityId,
+    required: &[Contribution],
 ) -> Result<(), ContributionError> {
     repository::lock_author_publications(&mut *connection, author).await?;
-    require_unrestricted(connection, author).await
+    require_contribution(connection, author, required).await
 }
 
 pub(super) async fn reserve_publication(
     connection: &mut PgConnection,
     author: IdentityId,
     publication: Publication,
+    required: &[Contribution],
     document_bytes: u64,
     limits: &PublishingLimits,
 ) -> Result<(), PublishingAllowanceError> {
-    lock_contributor(&mut *connection, author).await?;
+    lock_contributor(&mut *connection, author, required).await?;
     let usage = repository::find_publishing_usage(connection, &[author], limits).await?;
     check_usage(&usage, publication, document_bytes, limits)?;
     Ok(())
@@ -282,7 +301,15 @@ pub(super) async fn reserve_publisher(
 ) -> Result<(), PublisherError> {
     match publisher {
         Publisher::Account { author, limits } => {
-            reserve_publication(connection, author, publication, document_bytes, limits).await?;
+            reserve_publication(
+                connection,
+                author,
+                publication,
+                publication.contributions(),
+                document_bytes,
+                limits,
+            )
+            .await?;
         }
         Publisher::Bot {
             principal,
@@ -295,7 +322,12 @@ pub(super) async fn reserve_publisher(
                 settings.rules_version(),
             )
             .await?;
-            lock_contributor(&mut *connection, principal.owner).await?;
+            lock_contributor(
+                &mut *connection,
+                principal.owner,
+                publication.contributions(),
+            )
+            .await?;
             require_unrestricted(&mut *connection, principal.bot).await?;
             let bots = list_owner_bot_ids(&mut *connection, principal.owner).await?;
             let limits = PublishingLimits::from(&settings.publishing);

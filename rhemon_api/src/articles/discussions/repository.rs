@@ -254,6 +254,21 @@ pub(super) async fn insert_comment(
     Ok(inserted.rows_affected() == 1)
 }
 
+pub(super) async fn find_comment_community(
+    executor: impl PgExecutor<'_>,
+    id: CommentId,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT articles.community_id
+         FROM article_comments
+         JOIN articles ON articles.id = article_comments.article_id
+         WHERE article_comments.id = $1",
+    )
+    .bind(id)
+    .fetch_optional(executor)
+    .await
+}
+
 pub(super) async fn lock_comment(
     connection: &mut PgConnection,
     id: CommentId,

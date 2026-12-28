@@ -12,7 +12,8 @@ use super::{
 use crate::{
     accounts::IdentityId,
     instance::is_admitted,
-    permissions::{AuthorityChange, Permission, RoleError, authorize},
+    instance::{AdmissionSource, insert_admission},
+    permissions::{AuthorityChange, PlatformPermission, RoleError, authorize_platform},
 };
 
 const INSTANCE_TARGET: &str = "instance";
@@ -48,8 +49,8 @@ pub enum SettingsError {
 }
 
 impl SettingsError {
-    pub fn leaves_no_administrator(&self) -> bool {
-        matches!(self, Self::Authority(RoleError::LastAdministrator))
+    pub fn is_owner_missing(&self) -> bool {
+        matches!(self, Self::Authority(RoleError::PlatformOwnerMissing))
     }
 }
 
@@ -58,7 +59,7 @@ pub async fn read_settings_record(
     actor: Option<IdentityId>,
 ) -> Result<SettingsRecord, SettingsError> {
     if let Some(actor) = actor {
-        authorize(pool, actor, &[Permission::InstanceConfigure]).await?;
+        authorize_platform(pool, actor, &[PlatformPermission::PlatformSettingsManage]).await?;
     }
     Ok(find_settings_record(pool).await?)
 }
@@ -69,7 +70,10 @@ pub async fn change_settings(
     requested: SettingsChange,
 ) -> Result<SettingsRecord, SettingsError> {
     let mut change = match actor {
-        Some(actor) => AuthorityChange::begin(pool, actor, Permission::InstanceConfigure).await?,
+        Some(actor) => {
+            AuthorityChange::begin(pool, actor, &[PlatformPermission::PlatformSettingsManage])
+                .await?
+        }
         None => AuthorityChange::begin_from_command_line(pool).await?,
     };
     let previous = lock_settings(change.connection()).await?;
@@ -109,13 +113,24 @@ async fn require_access_after_closing(
     change: &mut AuthorityChange,
     actor: Option<IdentityId>,
 ) -> Result<(), SettingsError> {
+    let current_owner = change.platform_owner().await?;
     if let Some(actor) = actor
+        && current_owner != Some(actor)
         && !is_admitted(change.connection(), actor).await?
     {
         return Err(SettingsError::OwnAdmissionMissing);
     }
-    if change.count_administrators().await? == 0 {
-        return Err(RoleError::LastAdministrator.into());
+    let owner = current_owner.ok_or(RoleError::PlatformOwnerMissing)?;
+    let source = actor.map_or(AdmissionSource::CommandLine, AdmissionSource::Administrator);
+    if insert_admission(change.connection(), owner, source).await? {
+        change
+            .record(
+                "admission.granted",
+                "identity",
+                owner.as_uuid(),
+                json!({ "admission_source": source.key() }),
+            )
+            .await?;
     }
     Ok(())
 }

@@ -19,7 +19,7 @@ use super::{
 };
 use crate::{
     accounts::{CurrentSession, private_json},
-    error::ApiError,
+    error::{ApiError, ErrorDetails},
     moderation::{
         HistoryQuery, ListQuery, ModerationNotice, NoticeField, NoticeRequest, parse_history_query,
         parse_internal_note, parse_list_query, read_moderation_body,
@@ -52,6 +52,11 @@ impl From<RestrictionError> for ApiError {
             RestrictionError::Ended => Self::conflict("restriction_ended", error),
             RestrictionError::ExpiryNotInFuture => {
                 NoticeField::ExpiresAt.reject(INVALID_RESTRICTION)
+            }
+            RestrictionError::ExceedsAuthority { max_days } => {
+                let mut details = ErrorDetails::new();
+                details.insert("max_days".to_owned(), max_days.into());
+                Self::forbidden_with_details("restriction_exceeds_authority", error, details)
             }
             RestrictionError::Authority(error) => error.into(),
             RestrictionError::Database(error) => Self::internal(error),

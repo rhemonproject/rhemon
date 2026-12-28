@@ -130,7 +130,7 @@ fn default_limits() -> PublishingLimits {
 
 async fn insert_author(pool: &PgPool, username: &str) -> IdentityId {
     let id = IdentityId::generate();
-    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'bot', $2)")
+    sqlx::query("WITH identity AS (INSERT INTO identities (id, kind, username) VALUES ($1, 'user', $2) RETURNING id) INSERT INTO users (id) SELECT id FROM identity")
         .bind(id)
         .bind(username)
         .execute(pool)
@@ -940,7 +940,7 @@ async fn serves_articles_with_cache_headers(pool: PgPool) {
             "revision": {
                 "id": created.revision_id.as_uuid(),
                 "parent_id": null,
-                "author": { "id": author.as_uuid(), "username": "jane", "kind": "bot" },
+                "author": { "id": author.as_uuid(), "username": "jane", "kind": "user" },
                 "summary": "Create article",
                 "created_at": created_at,
                 "restored_from": null,
@@ -1113,7 +1113,7 @@ async fn serves_article_lists(pool: PgPool) {
                 "revision": {
                     "id": newer.revision_id.as_uuid(),
                     "parent_id": null,
-                    "author": { "id": author.as_uuid(), "username": "jane", "kind": "bot" },
+                    "author": { "id": author.as_uuid(), "username": "jane", "kind": "user" },
                     "summary": "Create article",
                     "created_at": created_at,
                     "restored_from": null,

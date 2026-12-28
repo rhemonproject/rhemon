@@ -134,7 +134,7 @@ fn database_error_code(error: &sqlx::Error) -> Option<String> {
 
 async fn insert_author(pool: &PgPool, username: &str) -> IdentityId {
     let id = IdentityId::generate();
-    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'bot', $2)")
+    sqlx::query("WITH identity AS (INSERT INTO identities (id, kind, username) VALUES ($1, 'user', $2) RETURNING id) INSERT INTO users (id) SELECT id FROM identity")
         .bind(id)
         .bind(username)
         .execute(pool)

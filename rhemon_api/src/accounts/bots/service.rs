@@ -25,7 +25,9 @@ use crate::{
     },
     audit::{AuditEvent, record_audit_event},
     moderation::ActorReference,
-    permissions::{Permission, RoleError, authorize_in_transaction, holds_permission},
+    permissions::{
+        PlatformPermission, RoleError, authorize_platform_in_transaction, find_authority,
+    },
 };
 
 const IDENTITY_TARGET: &str = "identity";
@@ -175,7 +177,9 @@ pub(crate) async fn find_bot_for_viewer(
     let owner = repository::find_bot_owner(&mut *connection, bot)
         .await?
         .ok_or(BotError::NotFound)?;
-    let moderator = holds_permission(&mut *connection, viewer, Permission::BotsManage).await?;
+    let moderator = find_authority(&mut *connection, viewer)
+        .await?
+        .holds_platform(PlatformPermission::PlatformBotsManage);
     if owner != viewer && !moderator {
         return Err(BotError::NotFound);
     }
@@ -570,7 +574,11 @@ async fn find_actionable_bot_owner(
     let owner = repository::find_bot_owner(pool, bot)
         .await?
         .ok_or(BotError::NotFound)?;
-    if owner != actor && !holds_permission(pool, actor, Permission::BotsManage).await? {
+    if owner != actor
+        && !find_authority(pool, actor)
+            .await?
+            .holds_platform(PlatformPermission::PlatformBotsManage)
+    {
         return Err(BotError::NotFound);
     }
     Ok(owner)
@@ -580,8 +588,14 @@ async fn moderates_bots(
     connection: &mut PgConnection,
     actor: IdentityId,
 ) -> Result<bool, BotError> {
-    match authorize_in_transaction(connection, actor, &[Permission::BotsManage]).await {
-        Ok(()) => Ok(true),
+    match authorize_platform_in_transaction(
+        connection,
+        actor,
+        &[PlatformPermission::PlatformBotsManage],
+    )
+    .await
+    {
+        Ok(_) => Ok(true),
         Err(RoleError::PermissionDenied) => Ok(false),
         Err(error) => Err(error.into()),
     }

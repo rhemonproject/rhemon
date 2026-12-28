@@ -85,6 +85,7 @@ impl From<UpdateProfileError> for ApiError {
             UpdateProfileError::MediaNotReady(media) => reject_unready_media(&error, media),
             UpdateProfileError::MediaNotReleased(media) => reject_unreleased_media(&error, media),
             UpdateProfileError::AccountRestricted(restricted) => restricted.into(),
+            UpdateProfileError::ContributionRefused(refused) => refused.into(),
             UpdateProfileError::Database(error) => Self::internal(error),
         }
     }

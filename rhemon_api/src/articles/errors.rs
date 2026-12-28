@@ -51,6 +51,7 @@ impl From<PublishingAllowanceError> for ApiError {
         match error {
             PublishingAllowanceError::LimitExceeded(exceeded) => exceeded.into(),
             PublishingAllowanceError::AccountRestricted(restricted) => restricted.into(),
+            PublishingAllowanceError::ContributionRefused(refused) => refused.into(),
             PublishingAllowanceError::Database(error) => Self::internal(error),
         }
     }
@@ -94,6 +95,7 @@ impl From<CreateArticleError> for ApiError {
                 reject_taken_language(&error, article)
             }
             CreateArticleError::AccountRestricted(restricted) => restricted.into(),
+            CreateArticleError::ContributionRefused(refused) => refused.into(),
             CreateArticleError::Bot(error) => error.into(),
             CreateArticleError::LicenceConsent(error) => error.into(),
             CreateArticleError::StoredDocument(error) => Self::internal(error),
@@ -117,6 +119,7 @@ impl From<PublishRevisionError> for ApiError {
             PublishRevisionError::MediaNotReady(id) => reject_unready_media(&error, id),
             PublishRevisionError::MediaNotReleased(id) => reject_unreleased_media(&error, id),
             PublishRevisionError::AccountRestricted(restricted) => restricted.into(),
+            PublishRevisionError::ContributionRefused(refused) => refused.into(),
             PublishRevisionError::ArticleProtected(protected) => protected.into(),
             PublishRevisionError::Bot(error) => error.into(),
             PublishRevisionError::ArticleCooldown(cooldown) => Self::LimitReached {
@@ -193,6 +196,7 @@ impl From<RestoreRevisionError> for ApiError {
             RestoreRevisionError::MediaNotReady(id) => reject_unready_media(&error, id),
             RestoreRevisionError::MediaNotReleased(id) => reject_unreleased_media(&error, id),
             RestoreRevisionError::AccountRestricted(restricted) => restricted.into(),
+            RestoreRevisionError::ContributionRefused(refused) => refused.into(),
             RestoreRevisionError::ArticleProtected(protected) => protected.into(),
             RestoreRevisionError::LicenceConsent(error) => error.into(),
             RestoreRevisionError::Database(error) => Self::internal(error),

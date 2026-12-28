@@ -12,12 +12,13 @@ pub struct AppliedMigration {
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum MigrationStateError {
     #[error(
-        "database migrations are not applied: missing versions {missing:?}, unfinished versions {unfinished:?}, checksum mismatches {mismatched:?}"
+        "database migrations are not applied: missing versions {missing:?}, unfinished versions {unfinished:?}, checksum mismatches {mismatched:?}, unknown versions {unknown:?}"
     )]
     NotApplied {
         missing: Vec<i64>,
         unfinished: Vec<i64>,
         mismatched: Vec<i64>,
+        unknown: Vec<i64>,
     },
     #[error("failed to read applied migrations: {0}")]
     Query(String),
@@ -30,10 +31,20 @@ pub fn check_migrations_applied(
     let mut missing = Vec::new();
     let mut unfinished = Vec::new();
     let mut mismatched = Vec::new();
-    for migration in expected
+    let up_migrations: Vec<&Migration> = expected
         .iter()
         .filter(|migration| migration.migration_type.is_up_migration())
-    {
+        .collect();
+    let unknown: Vec<i64> = applied
+        .iter()
+        .map(|row| row.version)
+        .filter(|version| {
+            !up_migrations
+                .iter()
+                .any(|migration| migration.version == *version)
+        })
+        .collect();
+    for migration in up_migrations {
         match applied.iter().find(|row| row.version == migration.version) {
             None => missing.push(migration.version),
             Some(row) if !row.success => unfinished.push(migration.version),
@@ -43,13 +54,14 @@ pub fn check_migrations_applied(
             Some(_) => {}
         }
     }
-    if missing.is_empty() && unfinished.is_empty() && mismatched.is_empty() {
+    if missing.is_empty() && unfinished.is_empty() && mismatched.is_empty() && unknown.is_empty() {
         return Ok(());
     }
     Err(MigrationStateError::NotApplied {
         missing,
         unfinished,
         mismatched,
+        unknown,
     })
 }
 

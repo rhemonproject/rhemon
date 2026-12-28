@@ -491,11 +491,7 @@ async fn limits_rejected_tokens_per_client(pool: PgPool) {
 async fn bots_reach_only_allowlisted_endpoints(pool: PgPool) {
     let app = bot_app(pool, BotConfig::default());
     let jane = app.sign_in("jane").await;
-    app.hold(
-        &jane,
-        &["roles.manage", "audit_log.read", "articles.protect"],
-    )
-    .await;
+    app.grant_role(&jane, "platform_admin").await;
     let article = publish_article(&app, &jane).await;
     let (bot, token) = writing_bot(&app, &jane, "typobot").await;
 
@@ -748,8 +744,7 @@ async fn bots_cannot_edit_protected_articles(pool: PgPool) {
     let app = bot_app(pool, without_cooldown());
     let jane = app.sign_in("jane").await;
     let mona = app.sign_in("mona").await;
-    app.hold(&mona, &["articles.protect", "articles.edit_protected"])
-        .await;
+    app.grant_role(&mona, "community_admin").await;
     let article = publish_article(&app, &jane).await;
     let (bot, token) = writing_bot(&app, &jane, "typobot").await;
     app.write(

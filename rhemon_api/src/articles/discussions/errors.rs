@@ -33,6 +33,7 @@ impl From<CreateCommentError> for ApiError {
                 retry_after: exceeded.retry_after,
             },
             CreateCommentError::AccountRestricted(restricted) => restricted.into(),
+            CreateCommentError::ContributionRefused(refused) => refused.into(),
             CreateCommentError::Database(error) => Self::internal(error),
         }
     }
@@ -49,6 +50,7 @@ impl From<EditCommentError> for ApiError {
                 Self::conflict_with_details("comment_conflict", error, details)
             }
             EditCommentError::AccountRestricted(restricted) => restricted.into(),
+            EditCommentError::ContributionRefused(refused) => refused.into(),
             EditCommentError::Database(error) => Self::internal(error),
         }
     }

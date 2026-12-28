@@ -31,7 +31,7 @@ use crate::{
         find_profile_document_media, lock_media, referenced_media,
         release_dropped_profile_document_media, unpublish_unused_media,
     },
-    permissions::{Permission, authorize_in_transaction},
+    permissions::{PlatformPermission, authorize_platform_in_transaction},
     redactions::{
         errors::RedactionError,
         models::{ElementSelection, MAX_MAPPING_PAIRS, OpenCopies},
@@ -405,7 +405,12 @@ async fn execute(
     request: &ProfileRedactionRequest,
 ) -> Result<ProfileOutcome, RedactionError> {
     let mut transaction = db.begin().await?;
-    authorize_in_transaction(&mut transaction, actor, &[Permission::ContentRedact]).await?;
+    authorize_platform_in_transaction(
+        &mut transaction,
+        actor,
+        &[PlatformPermission::ContentRedact],
+    )
+    .await?;
     let identity = find_identity(&mut transaction, request).await?;
     let drafts = find_drafts_of_profile(&mut transaction, identity, true).await?;
     if !repository::lock_profile(&mut transaction, identity).await? {
