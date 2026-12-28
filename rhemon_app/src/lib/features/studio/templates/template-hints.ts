@@ -24,6 +24,7 @@ function useStorage(storage: StorageAccess, run: (storage: Storage) => void) {
 }
 
 export interface TemplateHintsOptions {
+	accountId: string;
 	draftId: string | undefined;
 	created?: HintMap;
 	storage?: StorageAccess;
@@ -32,16 +33,19 @@ export interface TemplateHintsOptions {
 export class TemplateHints {
 	readonly hints: HintMap;
 	readonly #storage: StorageAccess;
+	readonly #accountId: string;
 	#draftId: string | undefined;
 
-	constructor({ draftId, created, storage = LOCAL_STORAGE }: TemplateHintsOptions) {
+	constructor({ accountId, draftId, created, storage = LOCAL_STORAGE }: TemplateHintsOptions) {
 		this.#storage = storage;
+		this.#accountId = accountId;
 		this.#draftId = draftId;
 		let hints: HintMap = created ?? new Map();
 		if (draftId !== undefined) {
 			useStorage(storage, (stored) => {
-				if (created) storeHints(stored, draftId, created);
-				else hints = readStoredHints(stored, draftId);
+				const owner = { accountId, draftId };
+				if (created) storeHints(stored, owner, created);
+				else hints = readStoredHints(stored, owner);
 			});
 		}
 		this.hints = hints;
@@ -56,15 +60,15 @@ export class TemplateHints {
 		const previous = this.#draftId;
 		this.#draftId = draftId;
 		if (previous === draftId || this.hints.size === 0) return;
-		useStorage(this.#storage, (stored) =>
-			moveStoredHints(stored, previous ?? draftId, draftId, this.hints)
-		);
+		const owner = { accountId: this.#accountId, draftId: previous ?? draftId };
+		useStorage(this.#storage, (stored) => moveStoredHints(stored, owner, draftId, this.hints));
 	}
 }
 
 export function keepTemplateHints(
+	accountId: string,
 	draftIds: Iterable<string>,
 	storage: StorageAccess = LOCAL_STORAGE
 ) {
-	useStorage(storage, (stored) => keepStoredHints(stored, new Set(draftIds)));
+	useStorage(storage, (stored) => keepStoredHints(stored, accountId, new Set(draftIds)));
 }

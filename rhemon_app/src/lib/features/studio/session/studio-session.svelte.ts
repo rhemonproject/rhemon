@@ -275,6 +275,7 @@ export class StudioSession {
 		this.listDrafts = services.api.list;
 		this.editor = new CanvasEditor(opening.document);
 		this.templateHints = new TemplateHints({
+			accountId: opening.start.account.id,
 			draftId: opening.start.draft?.id ?? readNewArticleKey(opening.start.key),
 			created: opening.hints
 		});

@@ -6,7 +6,14 @@ export const TEMPLATE_HINTS_KEY = 'rhemon-studio-template-hints';
 
 export type HintMap = ReadonlyMap<string, TemplateHint>;
 
-type StoredHints = Record<string, Record<string, TemplateHint>>;
+type DraftHints = Record<string, Record<string, TemplateHint>>;
+
+type StoredHints = Record<string, DraftHints>;
+
+export interface HintOwner {
+	accountId: string;
+	draftId: string;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -21,6 +28,19 @@ function readHintEntries(value: unknown): Record<string, TemplateHint> {
 	);
 }
 
+function hasEntries(value: object): boolean {
+	return Object.keys(value).length > 0;
+}
+
+function readDraftHints(value: unknown): DraftHints {
+	if (!isRecord(value)) return {};
+	return Object.fromEntries(
+		Object.entries(value)
+			.map(([draftId, hints]) => [draftId, readHintEntries(hints)] as const)
+			.filter(([, hints]) => hasEntries(hints))
+	);
+}
+
 function readAll(storage: Storage): StoredHints {
 	const stored = storage.getItem(TEMPLATE_HINTS_KEY);
 	if (stored === null) return {};
@@ -29,39 +49,55 @@ function readAll(storage: Storage): StoredHints {
 		if (!isRecord(parsed)) return {};
 		return Object.fromEntries(
 			Object.entries(parsed)
-				.map(([draftId, hints]) => [draftId, readHintEntries(hints)] as const)
-				.filter(([, hints]) => Object.keys(hints).length > 0)
+				.map(([accountId, drafts]) => [accountId, readDraftHints(drafts)] as const)
+				.filter(([, drafts]) => hasEntries(drafts))
 		);
 	} catch {
 		return {};
 	}
 }
 
-function writeAll(storage: Storage, all: StoredHints) {
-	if (Object.keys(all).length === 0) storage.removeItem(TEMPLATE_HINTS_KEY);
-	else storage.setItem(TEMPLATE_HINTS_KEY, JSON.stringify(all));
+function writeAccount(storage: Storage, all: StoredHints, accountId: string, drafts: DraftHints) {
+	if (hasEntries(drafts)) all[accountId] = drafts;
+	else delete all[accountId];
+	if (hasEntries(all)) storage.setItem(TEMPLATE_HINTS_KEY, JSON.stringify(all));
+	else storage.removeItem(TEMPLATE_HINTS_KEY);
 }
 
-export function readStoredHints(storage: Storage, draftId: string): HintMap {
-	return new Map(Object.entries(readAll(storage)[draftId] ?? {}));
+export function readStoredHints(storage: Storage, { accountId, draftId }: HintOwner): HintMap {
+	return new Map(Object.entries(readAll(storage)[accountId]?.[draftId] ?? {}));
 }
 
-export function storeHints(storage: Storage, draftId: string, hints: HintMap) {
+export function storeHints(storage: Storage, { accountId, draftId }: HintOwner, hints: HintMap) {
 	const all = readAll(storage);
-	if (hints.size === 0) delete all[draftId];
-	else all[draftId] = Object.fromEntries(hints);
-	writeAll(storage, all);
+	const drafts = all[accountId] ?? {};
+	if (hints.size === 0) delete drafts[draftId];
+	else drafts[draftId] = Object.fromEntries(hints);
+	writeAccount(storage, all, accountId, drafts);
 }
 
-export function moveStoredHints(storage: Storage, from: string, to: string, hints: HintMap) {
+export function moveStoredHints(
+	storage: Storage,
+	{ accountId, draftId }: HintOwner,
+	to: string,
+	hints: HintMap
+) {
 	const all = readAll(storage);
-	delete all[from];
-	if (hints.size > 0) all[to] = Object.fromEntries(hints);
-	writeAll(storage, all);
+	const drafts = all[accountId] ?? {};
+	delete drafts[draftId];
+	if (hints.size > 0) drafts[to] = Object.fromEntries(hints);
+	writeAccount(storage, all, accountId, drafts);
 }
 
-export function keepStoredHints(storage: Storage, draftIds: ReadonlySet<string>) {
+export function keepStoredHints(
+	storage: Storage,
+	accountId: string,
+	draftIds: ReadonlySet<string>
+) {
 	const all = readAll(storage);
-	const kept = Object.fromEntries(Object.entries(all).filter(([id]) => draftIds.has(id)));
-	if (Object.keys(kept).length < Object.keys(all).length) writeAll(storage, kept);
+	const drafts = all[accountId] ?? {};
+	const kept = Object.fromEntries(Object.entries(drafts).filter(([id]) => draftIds.has(id)));
+	if (Object.keys(kept).length < Object.keys(drafts).length) {
+		writeAccount(storage, all, accountId, kept);
+	}
 }

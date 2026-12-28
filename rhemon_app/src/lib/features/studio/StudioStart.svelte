@@ -93,7 +93,7 @@
 		publishedFailure = undefined;
 		const loaded = await loadOwnDrafts(api, local);
 		if (loaded.kind === 'ready') {
-			keepTemplateHints(listDraftIds(loaded.entries));
+			keepTemplateHints(loaded.account.id, listDraftIds(loaded.entries));
 			const changes = await loadPublished(loaded.account.username);
 			published = changes.ok ? describePublishedDocuments(changes.value.changes) : [];
 			if (!changes.ok) publishedFailure = describeFailure(changes.failure);
